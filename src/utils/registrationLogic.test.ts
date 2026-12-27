@@ -5,13 +5,18 @@ import vm from 'node:vm';
 import { EVENT_CONFIG, formatEventDocumentTitle, isLongEventTitle } from '../../event/eventConfig';
 import { buildSlipDetailRows, buildSlipFilename, formatSlipQualification } from './slipImage';
 import {
+  ADDRESS_MAX_LENGTH,
+  ADDRESS_MIN_LENGTH,
+  EMAIL_MAX_LENGTH,
   EXPERIENCE_STATUS_OPTIONS,
   EXPERIENCE_YEARS_OPTIONS,
   GENDER_OPTIONS,
   HARYANA_DISTRICTS,
   INSTITUTION_LABELS,
+  INSTITUTION_MAX_LENGTH,
   ITI_NAME_OPTIONS,
   NAME_MAX_LENGTH,
+  OTHER_DETAILS_MAX_LENGTH,
   QUALIFICATION_OPTIONS,
   SHEET_HEADERS,
   STATE_OPTIONS,
@@ -24,6 +29,8 @@ import {
   createEmptyFormData,
   generateRequestId,
   getLiveFieldFeedback,
+  getMaxPassoutYear,
+  getPassoutYears,
   getQualificationLabel,
   getStreamLabel,
   hasInvalidNameChars,
@@ -364,6 +371,14 @@ test('validateFormData enforces English error messages and all rules', () => {
   assert.equal(validateFormData(valid, { todayISO: '2026-12-25' }).passoutYear, undefined);
   valid.passoutYear = '2028';
   assert.ok(validateFormData(valid, { todayISO: '2026-12-25' }).passoutYear);
+  assert.equal(validateFormData(valid, { todayISO: '2027-01-05' }).passoutYear, undefined);
+  valid.passoutYear = '2029';
+  assert.ok(validateFormData(valid, { todayISO: '2027-01-05' }).passoutYear);
+  assert.equal(getMaxPassoutYear(new Date(2025, 5, 1)), 2027);
+  assert.equal(getMaxPassoutYear(new Date(2026, 11, 27)), 2027);
+  assert.equal(getMaxPassoutYear(new Date(2027, 0, 1)), 2028);
+  assert.equal(getMaxPassoutYear(new Date(2030, 4, 10)), 2031);
+  assert.equal(getPassoutYears(new Date(2027, 0, 1))[0], '2028');
   valid.passoutYear = '2024';
 
   valid.aadhaar = '12345';
@@ -383,6 +398,82 @@ test('validateFormData enforces English error messages and all rules', () => {
   assert.ok(validateFormData(valid, { todayISO: '2026-12-25' }).otherDetails);
   valid.otherDetails = 'Special Trade';
   assert.deepEqual(validateFormData(valid, { todayISO: '2026-12-25' }), {});
+
+  // Address min 5 / max 300
+  assert.equal(ADDRESS_MIN_LENGTH, 5);
+  assert.equal(ADDRESS_MAX_LENGTH, 300);
+  valid.address = 'Hans';
+  assert.equal(
+    validateFormData(valid, { todayISO: '2026-12-25' }).address,
+    'Please enter a valid address (at least 5 characters).',
+  );
+  valid.address = 'Hansi';
+  assert.equal(validateFormData(valid, { todayISO: '2026-12-25' }).address, undefined);
+  valid.address = 'A'.repeat(300);
+  assert.equal(validateFormData(valid, { todayISO: '2026-12-25' }).address, undefined);
+  valid.address = 'A'.repeat(301);
+  assert.equal(
+    validateFormData(valid, { todayISO: '2026-12-25' }).address,
+    'Address cannot exceed 300 characters.',
+  );
+  valid.address = 'Street 2, Hansi';
+
+  // Email max 100 (optional)
+  assert.equal(EMAIL_MAX_LENGTH, 100);
+  const valid100Email = `${'a'.repeat(88)}@example.com`;
+  assert.equal(valid100Email.length, 100);
+  valid.email = valid100Email;
+  assert.equal(validateFormData(valid, { todayISO: '2026-12-25' }).email, undefined);
+  const invalid101Email = `${'a'.repeat(89)}@example.com`;
+  assert.equal(invalid101Email.length, 101);
+  valid.email = invalid101Email;
+  assert.equal(
+    validateFormData(valid, { todayISO: '2026-12-25' }).email,
+    'Email ID cannot exceed 100 characters.',
+  );
+  assert.deepEqual(getLiveFieldFeedback('email', invalid101Email, { isBlur: false }), {
+    tone: 'error',
+    message: 'Email ID cannot exceed 100 characters.',
+  });
+  valid.email = 'amit.sharma@example.com';
+
+  // otherDetails max 100
+  assert.equal(OTHER_DETAILS_MAX_LENGTH, 100);
+  valid.otherDetails = 'X'.repeat(100);
+  assert.equal(validateFormData(valid, { todayISO: '2026-12-25' }).otherDetails, undefined);
+  valid.otherDetails = 'X'.repeat(101);
+  assert.equal(
+    validateFormData(valid, { todayISO: '2026-12-25' }).otherDetails,
+    'Details cannot exceed 100 characters.',
+  );
+  valid.otherDetails = 'Special Trade';
+
+  // otherInstitutionName (ITI -> Other) & institutionName (non-ITI) 2-150
+  assert.equal(INSTITUTION_MAX_LENGTH, 150);
+  valid.institutionName = 'Other';
+  valid.otherInstitutionName = 'A';
+  assert.equal(
+    validateFormData(valid, { todayISO: '2026-12-25' }).otherInstitutionName,
+    'Please enter your ITI name.',
+  );
+  valid.otherInstitutionName = 'I'.repeat(150);
+  assert.equal(validateFormData(valid, { todayISO: '2026-12-25' }).otherInstitutionName, undefined);
+  valid.otherInstitutionName = 'I'.repeat(151);
+  assert.equal(
+    validateFormData(valid, { todayISO: '2026-12-25' }).otherInstitutionName,
+    'ITI name cannot exceed 150 characters.',
+  );
+  valid.qualification = '10th';
+  valid.streamTrade = 'HBSE';
+  valid.otherDetails = '';
+  valid.otherInstitutionName = '';
+  valid.institutionName = 'S'.repeat(150);
+  assert.equal(validateFormData(valid, { todayISO: '2026-12-25' }).institutionName, undefined);
+  valid.institutionName = 'S'.repeat(151);
+  assert.equal(
+    validateFormData(valid, { todayISO: '2026-12-25' }).institutionName,
+    'School Name cannot exceed 150 characters.',
+  );
 });
 
 test('English label lookups return clean English text', () => {
@@ -469,6 +560,12 @@ test('Deliverable standalone-index.html and Code.gs parse cleanly with zero dupl
   assert.ok(gs.includes('isValidISODate'));
   assert.ok(html.includes('id="experienceYears"'));
   assert.ok(html.includes('More than 10 Years'));
+  assert.ok(html.includes('function getMaxPassoutYear('));
+  assert.ok(html.includes('id="email" name="email" maxlength="100"'));
+  assert.ok(html.includes('id="address" name="address" maxlength="300"'));
+  assert.ok(html.includes('id="otherDetails" name="otherDetails" maxlength="100"'));
+  assert.ok(html.includes('id="otherInstitutionName" name="otherInstitutionName" maxlength="150"'));
+  assert.ok(html.includes('id="institutionName" name="institutionName" maxlength="150"'));
   assert.ok(gs.includes('"Experience_Status"'));
   assert.ok(gs.includes('"Experience_Years"'));
   assert.ok(gs.includes('More than 10 Years'));
@@ -626,7 +723,10 @@ test('Code.gs VM simulation handles 1,000+ append-only submissions, row expansio
   let lastLockWaitMs = 0;
   let lockBusyMode = false;
   let cacheFailMode = false;
+  let propWriteFailOnce = false;
   let writeFailOnce = false;
+  let writeFailMessage = 'Simulated transient Sheets write failure';
+  let mockTodayISO = '2026-12-25';
   let flushCallsWhileLocked = 0;
   let totalFlushCalls = 0;
   let pendingRowBuffer: { row: number; values: string[][] } | null = null;
@@ -647,7 +747,7 @@ test('Code.gs VM simulation handles 1,000+ append-only submissions, row expansio
         }
         if (writeFailOnce) {
           writeFailOnce = false;
-          throw new Error('Simulated transient Sheets write failure');
+          throw new Error(writeFailMessage);
         }
         if (row === 1 && numRows === 1 && rows.length === 0) {
           rows[0] = vals[0].slice();
@@ -706,7 +806,13 @@ test('Code.gs VM simulation handles 1,000+ append-only submissions, row expansio
     PropertiesService: {
       getScriptProperties: () => ({
         getProperty: (k: string) => propsMap.get(k) ?? null,
-        setProperty: (k: string, v: string) => { propsMap.set(k, v); },
+        setProperty: (k: string, v: string) => {
+          if (propWriteFailOnce && k === 'LAST_REG_NO') {
+            propWriteFailOnce = false;
+            throw new Error('Simulated PropertiesService outage');
+          }
+          propsMap.set(k, v);
+        },
       }),
     },
     CacheService: {
@@ -744,7 +850,7 @@ test('Code.gs VM simulation handles 1,000+ append-only submissions, row expansio
     Utilities: {
       formatDate: (_date: Date, tz: string, pattern: string) => {
         assert.equal(tz, 'Asia/Kolkata');
-        return pattern === 'yyyy-MM-dd' ? '2026-12-25' : '2026-12-25 14:35:20';
+        return pattern === 'yyyy-MM-dd' ? mockTodayISO : `${mockTodayISO} 14:35:20`;
       },
     },
   };
@@ -923,6 +1029,52 @@ test('Code.gs VM simulation handles 1,000+ append-only submissions, row expansio
   assert.equal(post({ ...baseParam, fatherName: 'A..K. Singh', requestId: 'bad-name-dots-01' }).status, 'error');
   assert.equal(post({ ...baseParam, candidateName: 'Rammmm', requestId: 'bad-name-rep-001' }).status, 'error');
   assert.equal(post({ ...baseParam, candidateName: 'A. K. Singh', fatherName: 'R.K. Verma', requestId: 'ok-name-dots-001' }).status, 'success');
+
+  // 13. Code.gs enforces length limits on address (5-300), email (<=100), otherDetails (<=100), and institution names (2-150)
+  assert.equal(post({ ...baseParam, address: 'Hans', requestId: 'bad-addr-min-001' }).status, 'error');
+  assert.equal(post({ ...baseParam, address: 'A'.repeat(301), requestId: 'bad-addr-max-001' }).status, 'error');
+  assert.equal(post({ ...baseParam, address: 'Hansi', requestId: 'ok-addr-min-0001' }).status, 'success');
+  assert.equal(post({ ...baseParam, address: 'A'.repeat(300), requestId: 'ok-addr-max-0001' }).status, 'success');
+  assert.equal(post({ ...baseParam, email: `${'a'.repeat(89)}@example.com`, requestId: 'bad-email-max-01' }).status, 'error');
+  assert.equal(post({ ...baseParam, streamTrade: 'Other', otherDetails: 'X'.repeat(101), requestId: 'bad-other-max-01' }).status, 'error');
+  assert.equal(post({ ...baseParam, institutionName: 'Other', otherInstitutionName: 'I'.repeat(151), requestId: 'bad-oiti-max-001' }).status, 'error');
+  assert.equal(post({ ...baseParam, qualification: '10th', streamTrade: 'HBSE', institutionName: 'S'.repeat(151), requestId: 'bad-sch-max-0001' }).status, 'error');
+
+  // 14. setProperty failure after flush() still returns success and next ID advances cleanly (no duplicate row or ID)
+  const rowsBeforePropFail = rows.length;
+  const lastIdNumBefore = Number(propsMap.get('LAST_REG_NO'));
+  propWriteFailOnce = true;
+  const propFailRes = post({ ...baseParam, requestId: 'prop-fail-ok-001' });
+  assert.equal(propFailRes.status, 'success');
+  assert.equal(propFailRes.registrationId, `R${lastIdNumBefore + 1}`);
+  assert.equal(rows.length, rowsBeforePropFail + 1);
+  // Retrying same requestId returns deduplicated original ID
+  const propFailRetry = post({ ...baseParam, requestId: 'prop-fail-ok-001' });
+  assert.equal(propFailRetry.status, 'success');
+  assert.equal(propFailRetry.deduplicated, true);
+  assert.equal(propFailRetry.registrationId, propFailRes.registrationId);
+  assert.equal(rows.length, rowsBeforePropFail + 1);
+  // Next new submission reads the last sheet row ID and never reuses the ID
+  const afterPropFailRes = post({ ...baseParam, requestId: 'after-prop-ok-01' });
+  assert.equal(afterPropFailRes.status, 'success');
+  assert.equal(afterPropFailRes.registrationId, `R${lastIdNumBefore + 2}`);
+
+  // 15. Permanent errors return busy: false with safe generic message (never leak internal error text)
+  writeFailMessage = 'You do not have permission to call SpreadsheetApp';
+  writeFailOnce = true;
+  const permErrRes = post({ ...baseParam, requestId: 'perm-error-00001' });
+  assert.equal(permErrRes.status, 'error');
+  assert.equal(permErrRes.busy, false);
+  assert.ok(permErrRes.message && !permErrRes.message.toLowerCase().includes('permission'));
+  assert.ok(permErrRes.message && !permErrRes.message.toLowerCase().includes('busy'));
+  writeFailMessage = 'Simulated transient Sheets write failure';
+
+  // 16. Dynamic passout year follows IST year + 1 automatically
+  assert.equal(post({ ...baseParam, passoutYear: '2028', requestId: 'yr-2026-bad-0001' }).status, 'error');
+  mockTodayISO = '2027-01-05';
+  assert.equal(post({ ...baseParam, passoutYear: '2028', requestId: 'yr-2027-ok-00001' }).status, 'success');
+  assert.equal(post({ ...baseParam, passoutYear: '2029', requestId: 'yr-2027-bad-0001' }).status, 'error');
+  mockTodayISO = '2026-12-25';
 });
 
 test('name sanitization and strict validation allow dots while blocking digits, symbols, and invalid formats', () => {

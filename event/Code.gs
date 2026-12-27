@@ -246,6 +246,30 @@ function normalizeMobile(raw) {
 
 const NAME_MIN_LENGTH = 2;
 const NAME_MAX_LENGTH = 60;
+const ADDRESS_MIN_LENGTH = 5;
+const ADDRESS_MAX_LENGTH = 300;
+const INSTITUTION_MIN_LENGTH = 2;
+const INSTITUTION_MAX_LENGTH = 150;
+const OTHER_DETAILS_MAX_LENGTH = 100;
+const EMAIL_MAX_LENGTH = 100;
+const PASSOUT_YEAR_MIN = 2000;
+const PASSOUT_YEAR_MAX_FLOOR = 2027;
+
+function getMaxPassoutYear(todayISO) {
+  const refYear = isValidISODate(todayISO) ? parseInt(todayISO.slice(0, 4), 10) : new Date().getFullYear();
+  return Math.max(PASSOUT_YEAR_MAX_FLOOR, refYear + 1);
+}
+
+function isTransientBackendError(err) {
+  if (err instanceof TypeError || err instanceof ReferenceError || err instanceof SyntaxError) {
+    return false;
+  }
+  const msg = String(err && err.message ? err.message : err).toLowerCase();
+  if (/permission|access denied|unauthorized|not authorized|authorization|do not have permission|not found|does not exist|cannot read propert|is not a function|is not defined/.test(msg)) {
+    return false;
+  }
+  return /\b(timeout|timed out|busy|lock|unavailable|rate limit|temporarily|transient|deadline)\b|service error|internal error|server error|failed while accessing|service invoked too many times|too many simultaneous|try again|please wait|spreadsheets failed/.test(msg);
+}
 
 function toTitleCase(raw) {
   return String(raw || "")
@@ -358,7 +382,18 @@ function computeNextRegNumber(sheet, lastRow, props) {
   let lastNum = parseInt(props.getProperty("LAST_REG_NO") || "0", 10);
   if (isNaN(lastNum) || lastNum < 0) lastNum = 0;
 
-  // Only read existing IDs if counter is not yet initialized in PropertiesService
+  // Cross-check the last written Registration_ID cell (1-cell read) so a previous
+  // setProperty() failure after flush() can never reuse an existing ID.
+  if (lastRow > 1) {
+    const lastIdRaw = String(sheet.getRange(lastRow, 2, 1, 1).getValues()[0][0] || "").trim();
+    const lastMatch = lastIdRaw.match(/^(?:[A-Z]+-?)(\d+)$/);
+    if (lastMatch) {
+      const sheetLastNum = parseInt(lastMatch[1], 10);
+      if (!isNaN(sheetLastNum) && sheetLastNum > lastNum) lastNum = sheetLastNum;
+    }
+  }
+
+  // Only scan full ID column if neither PropertiesService nor the last row had a valid ID
   if (lastNum === 0 && lastRow > 1) {
     const idValues = sheet.getRange(2, 2, lastRow - 1, 1).getValues();
     for (let i = 0; i < idValues.length; i++) {
@@ -418,28 +453,39 @@ function doPost(e) {
   if (AADHAAR_REQUIRED && !aadhaar) return jsonResponse({ status: "error", message: "Please enter your 12-digit Aadhaar number." });
   if (aadhaar !== "" && (!/^\d{12}$/.test(aadhaar) || !validateVerhoeff(aadhaar))) return jsonResponse({ status: "error", message: "Invalid Aadhaar number. Please check all 12 digits." });
   if (!isValidMobile(mobile)) return jsonResponse({ status: "error", message: "Wrong mobile number." });
-  if (email !== "" && !isValidEmail(email)) return jsonResponse({ status: "error", message: "Wrong email ID." });
+  if (email !== "") {
+    if (email.length > EMAIL_MAX_LENGTH) return jsonResponse({ status: "error", message: "Email ID cannot exceed " + EMAIL_MAX_LENGTH + " characters." });
+    if (!isValidEmail(email)) return jsonResponse({ status: "error", message: "Wrong email ID." });
+  }
   if (!address) return jsonResponse({ status: "error", message: "Please enter your full address." });
+  if (address.length < ADDRESS_MIN_LENGTH) return jsonResponse({ status: "error", message: "Please enter a valid address (at least " + ADDRESS_MIN_LENGTH + " characters)." });
+  if (address.length > ADDRESS_MAX_LENGTH) return jsonResponse({ status: "error", message: "Address cannot exceed " + ADDRESS_MAX_LENGTH + " characters." });
   if (ALLOWED_STATES.indexOf(state) === -1) return jsonResponse({ status: "error", message: "Please select your state." });
   if (state === "Haryana" && HARYANA_DISTRICTS.indexOf(district) === -1) return jsonResponse({ status: "error", message: "Please select your district." });
 
   const allowedStreams = ALLOWED_QUALIFICATION_OPTIONS[qualification];
   if (!allowedStreams) return jsonResponse({ status: "error", message: "Please select a valid qualification." });
   if (!streamTrade || allowedStreams.indexOf(streamTrade) === -1) return jsonResponse({ status: "error", message: "Please select a valid stream / trade / degree." });
-  if (streamTrade === "Other" && !otherDetails) return jsonResponse({ status: "error", message: "Please specify other details." });
+  if (streamTrade === "Other") {
+    if (!otherDetails) return jsonResponse({ status: "error", message: "Please specify other details." });
+    if (otherDetails.length > OTHER_DETAILS_MAX_LENGTH) return jsonResponse({ status: "error", message: "Details cannot exceed " + OTHER_DETAILS_MAX_LENGTH + " characters." });
+  }
   let institutionName = rawInstitutionName;
   if (qualification === "ITI") {
     if (ITI_NAME_OPTIONS.indexOf(rawInstitutionName) === -1) return jsonResponse({ status: "error", message: "Please select your ITI name." });
     if (rawInstitutionName === "Other") {
-      if (otherInstitutionName.length < 2) return jsonResponse({ status: "error", message: "Please enter your ITI name." });
+      if (otherInstitutionName.length < INSTITUTION_MIN_LENGTH) return jsonResponse({ status: "error", message: "Please enter your ITI name." });
+      if (otherInstitutionName.length > INSTITUTION_MAX_LENGTH) return jsonResponse({ status: "error", message: "ITI name cannot exceed " + INSTITUTION_MAX_LENGTH + " characters." });
       institutionName = otherInstitutionName;
     }
-  } else if (rawInstitutionName.length < 2) {
-    return jsonResponse({ status: "error", message: "Please enter your school / institute name." });
+  } else {
+    if (rawInstitutionName.length < INSTITUTION_MIN_LENGTH) return jsonResponse({ status: "error", message: "Please enter your school / institute name." });
+    if (rawInstitutionName.length > INSTITUTION_MAX_LENGTH) return jsonResponse({ status: "error", message: "School / institute name cannot exceed " + INSTITUTION_MAX_LENGTH + " characters." });
   }
 
   const yearNum = parseInt(passoutYear, 10);
-  if (!/^\d{4}$/.test(passoutYear) || isNaN(yearNum) || yearNum < 2000 || yearNum > 2027) return jsonResponse({ status: "error", message: "Please select a valid passout year." });
+  const maxPassoutYear = getMaxPassoutYear(todayISO);
+  if (!/^\d{4}$/.test(passoutYear) || isNaN(yearNum) || yearNum < PASSOUT_YEAR_MIN || yearNum > maxPassoutYear) return jsonResponse({ status: "error", message: "Please select a valid passout year." });
   if (ALLOWED_EXPERIENCE_STATUS.indexOf(experienceStatus) === -1) return jsonResponse({ status: "error", message: "Please select your experience status." });
   if (experienceStatus === "Experienced" && ALLOWED_EXPERIENCE_YEARS.indexOf(experienceYears) === -1) return jsonResponse({ status: "error", message: "Please select your years of experience." });
 
@@ -523,7 +569,16 @@ function doPost(e) {
 
     // Persist LAST_REG_NO ONLY after sheet write + flush() succeed
     // so a failed write never permanently skips a Registration ID.
-    props.setProperty("LAST_REG_NO", String(nextRegNum));
+    // Guarded in its own try/catch so a property-write hiccup never returns
+    // a false "busy" error after the row is already saved in Sheet1.
+    try {
+      props.setProperty("LAST_REG_NO", String(nextRegNum));
+    } catch (propErr) {
+      console.error(
+        "LAST_REG_NO update failed after flush [requestId=" + (requestId || "none") + ", regId=" + registrationId + "]: " +
+        (propErr && propErr.stack ? propErr.stack : String(propErr))
+      );
+    }
 
     putCachedSubmission(cache, requestId, {
       registrationId: registrationId,
@@ -543,10 +598,13 @@ function doPost(e) {
       "doPost error [requestId=" + (requestId || "none") + "]: " +
       (err && err.stack ? err.stack : String(err))
     );
+    const transient = isTransientBackendError(err);
     return jsonResponse({
       status: "error",
-      busy: true,
-      message: "Server is busy, please try again in a few seconds."
+      busy: transient,
+      message: transient
+        ? "Server is busy, please try again in a few seconds."
+        : "Unable to save your registration right now. Please try again later or contact the help desk."
     });
   } finally {
     lock.releaseLock();

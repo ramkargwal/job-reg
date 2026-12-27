@@ -1,7 +1,9 @@
 import { useMemo, useRef } from 'react';
 import {
   AADHAAR_REQUIRED,
+  ADDRESS_MAX_LENGTH,
   CATEGORY_OPTIONS,
+  EMAIL_MAX_LENGTH,
   EXPERIENCE_STATUS_OPTIONS,
   EXPERIENCE_YEARS_OPTIONS,
   FormErrors,
@@ -9,10 +11,12 @@ import {
   GENDER_OPTIONS,
   HARYANA_DISTRICTS,
   INSTITUTION_LABELS,
+  INSTITUTION_MAX_LENGTH,
   INSTITUTION_PLACEHOLDERS,
   ITI_NAME_OPTIONS,
   NAME_MAX_LENGTH,
   OTHER_DETAILS_LABELS,
+  OTHER_DETAILS_MAX_LENGTH,
   PASSOUT_YEARS,
   QUALIFICATION_OPTIONS,
   QUALIFICATION_RADIOS,
@@ -322,6 +326,7 @@ export function RegistrationForm({
               id="email"
               name="email"
               type="email"
+              maxLength={EMAIL_MAX_LENGTH}
               autoComplete="email"
               placeholder="Enter your email ID"
               value={formData.email}
@@ -395,6 +400,7 @@ export function RegistrationForm({
               id="address"
               name="address"
               rows={3}
+              maxLength={ADDRESS_MAX_LENGTH}
               placeholder="House number, street, village or city address"
               value={formData.address}
               aria-invalid={Boolean(errors.address)}
@@ -497,6 +503,7 @@ export function RegistrationForm({
                 id="otherDetails"
                 name="otherDetails"
                 type="text"
+                maxLength={OTHER_DETAILS_MAX_LENGTH}
                 placeholder="Enter details here"
                 value={formData.otherDetails}
                 aria-invalid={Boolean(errors.otherDetails)}
@@ -548,6 +555,7 @@ export function RegistrationForm({
                 id="otherInstitutionName"
                 name="otherInstitutionName"
                 type="text"
+                maxLength={INSTITUTION_MAX_LENGTH}
                 placeholder="Enter your ITI name"
                 value={formData.otherInstitutionName}
                 aria-invalid={Boolean(errors.otherInstitutionName)}
@@ -571,6 +579,7 @@ export function RegistrationForm({
                 id="institutionName"
                 name="institutionName"
                 type="text"
+                maxLength={INSTITUTION_MAX_LENGTH}
                 placeholder={institutionPlaceholder}
                 value={formData.institutionName}
                 aria-invalid={Boolean(errors.institutionName)}

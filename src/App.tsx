@@ -4,11 +4,15 @@ import { RegistrationClosed } from './components/RegistrationClosed';
 import { RegistrationForm } from './components/RegistrationForm';
 import { EVENT_CONFIG, formatEventDocumentTitle, isLongEventTitle } from '../event/eventConfig';
 import {
+  ADDRESS_MAX_LENGTH,
   AppsScriptApiResponse,
+  EMAIL_MAX_LENGTH,
   FormErrors,
   FormFieldKey,
+  INSTITUTION_MAX_LENGTH,
   LiveValidatedFieldKey,
   MAX_SUBMIT_RETRIES,
+  OTHER_DETAILS_MAX_LENGTH,
   QualificationKey,
   REQUEST_TIMEOUT_MS,
   RegistrationFormData,
@@ -29,6 +33,14 @@ import {
   toTitleCase,
   validateFormData,
 } from './utils/registrationLogic';
+
+const FIELD_MAX_LENGTHS: Partial<Record<FormFieldKey, number>> = {
+  email: EMAIL_MAX_LENGTH,
+  address: ADDRESS_MAX_LENGTH,
+  otherDetails: OTHER_DETAILS_MAX_LENGTH,
+  institutionName: INSTITUTION_MAX_LENGTH,
+  otherInstitutionName: INSTITUTION_MAX_LENGTH,
+};
 
 const LIVE_FIELDS: LiveValidatedFieldKey[] = ['candidateName', 'fatherName', 'dob', 'aadhaar', 'mobile', 'email'];
 const PENDING_REQUEST_STORAGE_KEY = 'jobfair_pending_request_v1';
@@ -269,9 +281,11 @@ export default function App() {
       setBannerError('');
       return;
     }
-    setFormData((prev) => ({ ...prev, [field]: value }));
+    const maxLen = FIELD_MAX_LENGTHS[field];
+    const nextValue = typeof maxLen === 'number' ? value.slice(0, maxLen) : value;
+    setFormData((prev) => ({ ...prev, [field]: nextValue }));
     if (isLiveField(field)) {
-      applyLiveError(field, value, Boolean(touched[field]));
+      applyLiveError(field, nextValue, Boolean(touched[field]));
     } else {
       clearErrorKeys([field]);
     }

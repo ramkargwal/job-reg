@@ -270,7 +270,7 @@
           </div>
           <div class="field">
             <label for="email">Email ID <span class="opt">(Optional)</span></label>
-            <input type="email" id="email" name="email" autocomplete="email" placeholder="Enter your email ID">
+            <input type="email" id="email" name="email" maxlength="100" autocomplete="email" placeholder="Enter your email ID">
             <p class="error-msg" id="err-email" role="alert"></p>
           </div>
           <div class="field full">
@@ -294,7 +294,7 @@
           </div>
           <div class="field full">
             <label for="address">Full Address <span class="req">*</span></label>
-            <textarea id="address" name="address" placeholder="House number, street, village or city address"></textarea>
+            <textarea id="address" name="address" maxlength="300" placeholder="House number, street, village or city address"></textarea>
             <p class="error-msg" id="err-address" role="alert"></p>
           </div>
         </div>
@@ -321,7 +321,7 @@
           </div>
           <div class="field full hidden" id="otherDetailsWrap">
             <label for="otherDetails" id="otherDetailsLabel">Please specify details <span class="req">*</span></label>
-            <input type="text" id="otherDetails" name="otherDetails" placeholder="Enter details here">
+            <input type="text" id="otherDetails" name="otherDetails" maxlength="100" placeholder="Enter details here">
             <p class="error-msg" id="err-otherDetails" role="alert"></p>
           </div>
           <div class="field full hidden" id="itiNameWrap">
@@ -331,12 +331,12 @@
           </div>
           <div class="field full hidden" id="otherInstitutionNameWrap">
             <label for="otherInstitutionName">Please specify your ITI name <span class="req">*</span></label>
-            <input type="text" id="otherInstitutionName" name="otherInstitutionName" placeholder="Enter your ITI name">
+            <input type="text" id="otherInstitutionName" name="otherInstitutionName" maxlength="150" placeholder="Enter your ITI name">
             <p class="error-msg" id="err-otherInstitutionName" role="alert"></p>
           </div>
           <div class="field full hidden" id="institutionNameWrap">
             <label for="institutionName" id="institutionNameLabel">Institution Name <span class="req">*</span></label>
-            <input type="text" id="institutionName" name="institutionName" placeholder="Enter institution name">
+            <input type="text" id="institutionName" name="institutionName" maxlength="150" placeholder="Enter institution name">
             <p class="error-msg" id="err-institutionName" role="alert"></p>
           </div>
           <div class="field full">
@@ -538,6 +538,18 @@
 
     const NAME_MIN_LENGTH = 2;
     const NAME_MAX_LENGTH = 60;
+    const ADDRESS_MIN_LENGTH = 5;
+    const ADDRESS_MAX_LENGTH = 300;
+    const INSTITUTION_MIN_LENGTH = 2;
+    const INSTITUTION_MAX_LENGTH = 150;
+    const OTHER_DETAILS_MAX_LENGTH = 100;
+    const EMAIL_MAX_LENGTH = 100;
+    const PASSOUT_YEAR_MIN = 2000;
+    const PASSOUT_YEAR_MAX_FLOOR = 2027;
+    function getMaxPassoutYear(todayISO) {
+      const refYear = isValidISODate(todayISO) ? parseInt(todayISO.slice(0, 4), 10) : new Date().getFullYear();
+      return Math.max(PASSOUT_YEAR_MAX_FLOOR, refYear + 1);
+    }
     function toTitleCase(raw) {
       return String(raw || "")
         .toLowerCase()
@@ -661,7 +673,8 @@
       return now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0");
     }
 
-    for (let y = 2027; y >= 2000; y--) {
+    const maxPassoutYearInit = getMaxPassoutYear(getTodayISO());
+    for (let y = maxPassoutYearInit; y >= PASSOUT_YEAR_MIN; y--) {
       const opt = document.createElement("option");
       opt.value = String(y); opt.textContent = String(y);
       passoutYearSelect.appendChild(opt);
@@ -746,6 +759,7 @@
       }
       if (key === "email") {
         if (!trimmed) return "";
+        if (trimmed.length > EMAIL_MAX_LENGTH) return "Email ID cannot exceed " + EMAIL_MAX_LENGTH + " characters.";
         if (isValidEmail(trimmed)) return "";
         return isBlur ? "Wrong email ID." : "";
       }
@@ -827,7 +841,7 @@
     dobInput.addEventListener("input", function(){ applyLiveValidation("dob", false); });
     dobInput.addEventListener("change", function(){ applyLiveValidation("dob", true); });
     dobInput.addEventListener("blur", function(){ applyLiveValidation("dob", true); });
-    emailInput.addEventListener("input", function(){ applyLiveValidation("email", false); });
+    emailInput.addEventListener("input", function(){ if (this.value.length > EMAIL_MAX_LENGTH) this.value = this.value.slice(0, EMAIL_MAX_LENGTH); applyLiveValidation("email", false); });
     emailInput.addEventListener("blur", function(){ applyLiveValidation("email", true); });
     const nameWarnTimers = { candidateName: null, fatherName: null };
     function clearNameWarnTimer(id) {
@@ -900,9 +914,21 @@
         }
       });
     });
+    const FIELD_MAX_LENGTHS = {
+      address: ADDRESS_MAX_LENGTH,
+      otherDetails: OTHER_DETAILS_MAX_LENGTH,
+      otherInstitutionName: INSTITUTION_MAX_LENGTH,
+      institutionName: INSTITUTION_MAX_LENGTH
+    };
     ["category","address","district","otherDetails","otherInstitutionName","institutionName","passoutYear","experienceYears"].forEach(function(id){
       const el = document.getElementById(id);
-      if (el) { el.addEventListener("input", function(){ setFieldError(id,""); }); el.addEventListener("change", function(){ setFieldError(id,""); }); }
+      if (el) {
+        el.addEventListener("input", function(){
+          if (FIELD_MAX_LENGTHS[id] && this.value.length > FIELD_MAX_LENGTHS[id]) this.value = this.value.slice(0, FIELD_MAX_LENGTHS[id]);
+          setFieldError(id,"");
+        });
+        el.addEventListener("change", function(){ setFieldError(id,""); });
+      }
     });
 
     function validateForm() {
@@ -949,23 +975,39 @@
       }
       if (!d.mobile) fail("mobile", "Please enter your 10-digit mobile number.");
       else if (!isValidMobile(d.mobile)) fail("mobile", "Wrong mobile number.");
-      if (d.email && !isValidEmail(d.email)) fail("email", "Wrong email ID.");
+      if (d.email) {
+        if (d.email.length > EMAIL_MAX_LENGTH) fail("email", "Email ID cannot exceed " + EMAIL_MAX_LENGTH + " characters.");
+        else if (!isValidEmail(d.email)) fail("email", "Wrong email ID.");
+      }
       if (!d.state || ALLOWED_STATES.indexOf(d.state) === -1) fail("state", "Please select your state.");
       else if (d.state === "Haryana" && (!d.district || HARYANA_DISTRICTS.indexOf(d.district) === -1)) fail("district", "Please select your district.");
       if (!d.address) fail("address", "Please enter your full address.");
+      else if (d.address.length < ADDRESS_MIN_LENGTH) fail("address", "Please enter a valid address (at least " + ADDRESS_MIN_LENGTH + " characters).");
+      else if (d.address.length > ADDRESS_MAX_LENGTH) fail("address", "Address cannot exceed " + ADDRESS_MAX_LENGTH + " characters.");
       if (!d.qualification) fail("qualification", "Please select your qualification.", form.querySelector('input[name="qualification"]'));
       else {
         if (!d.streamTrade) fail("streamTrade", "Please select your stream / trade / degree.");
-        else if (d.streamTrade === "Other" && !d.otherDetails) fail("otherDetails", (OTHER_DETAILS_LABELS[d.qualification] || "Please specify details") + ".");
+        else if (d.streamTrade === "Other") {
+          if (!d.otherDetails) fail("otherDetails", (OTHER_DETAILS_LABELS[d.qualification] || "Please specify details") + ".");
+          else if (d.otherDetails.length > OTHER_DETAILS_MAX_LENGTH) fail("otherDetails", "Details cannot exceed " + OTHER_DETAILS_MAX_LENGTH + " characters.");
+        }
         if (d.qualification === "ITI") {
           if (!d.institutionName || ITI_NAME_OPTIONS.indexOf(d.institutionName) === -1) fail("itiName", "Please select your ITI name.");
-          else if (d.institutionName === "Other" && d.otherInstitutionName.length < 2) fail("otherInstitutionName", "Please enter your ITI name.");
-        } else if (d.institutionName.length < 2) {
-          fail("institutionName", "Please enter your " + (INSTITUTION_LABELS[d.qualification] || "institution name").toLowerCase().replace(/\biti\b/, "ITI") + ".");
+          else if (d.institutionName === "Other") {
+            if (d.otherInstitutionName.length < INSTITUTION_MIN_LENGTH) fail("otherInstitutionName", "Please enter your ITI name.");
+            else if (d.otherInstitutionName.length > INSTITUTION_MAX_LENGTH) fail("otherInstitutionName", "ITI name cannot exceed " + INSTITUTION_MAX_LENGTH + " characters.");
+          }
+        } else {
+          if (d.institutionName.length < INSTITUTION_MIN_LENGTH) {
+            fail("institutionName", "Please enter your " + (INSTITUTION_LABELS[d.qualification] || "institution name").toLowerCase().replace(/\biti\b/, "ITI") + ".");
+          } else if (d.institutionName.length > INSTITUTION_MAX_LENGTH) {
+            fail("institutionName", (INSTITUTION_LABELS[d.qualification] || "Institution Name") + " cannot exceed " + INSTITUTION_MAX_LENGTH + " characters.");
+          }
         }
       }
       const yr = parseInt(d.passoutYear, 10);
-      if (!d.passoutYear || isNaN(yr) || yr < 2000 || yr > 2027) fail("passoutYear", "Please select your passout year.");
+      const maxPassoutYear = getMaxPassoutYear(todayISO);
+      if (!d.passoutYear || !/^\d{4}$/.test(d.passoutYear) || isNaN(yr) || yr < PASSOUT_YEAR_MIN || yr > maxPassoutYear) fail("passoutYear", "Please select your passout year.");
       if (d.experienceStatus !== "Fresher" && d.experienceStatus !== "Experienced") fail("experienceStatus", "Please select your experience status.", form.querySelector('input[name="experienceStatus"]'));
       else if (d.experienceStatus === "Experienced" && EXPERIENCE_YEARS_OPTIONS.indexOf(d.experienceYears) === -1) fail("experienceYears", "Please select your years of experience.");
       if (order.length > 0) {

@@ -235,9 +235,21 @@ export const QUALIFICATION_OPTIONS: Record<QualificationKey, OptionItem[]> = {
   ],
 };
 
-export const PASSOUT_YEARS: string[] = Array.from({ length: 28 }, (_, idx) =>
-  String(2027 - idx),
-);
+export const PASSOUT_YEAR_MIN = 2000;
+export const PASSOUT_YEAR_MAX_FLOOR = 2027;
+
+export function getMaxPassoutYear(referenceDate: Date = new Date()): number {
+  return Math.max(PASSOUT_YEAR_MAX_FLOOR, referenceDate.getFullYear() + 1);
+}
+
+export function getPassoutYears(referenceDate: Date = new Date()): string[] {
+  const maxYear = getMaxPassoutYear(referenceDate);
+  return Array.from({ length: maxYear - PASSOUT_YEAR_MIN + 1 }, (_, idx) =>
+    String(maxYear - idx),
+  );
+}
+
+export const PASSOUT_YEARS: string[] = getPassoutYears();
 
 export const EXPERIENCE_STATUS_OPTIONS: OptionItem[] = [
   { label: 'Fresher', value: 'Fresher' },
@@ -285,6 +297,12 @@ export const VERHOEFF_P: number[][] = [
 export const MIN_AGE_YEARS = 14;
 export const NAME_MIN_LENGTH = 2;
 export const NAME_MAX_LENGTH = 60;
+export const ADDRESS_MIN_LENGTH = 5;
+export const ADDRESS_MAX_LENGTH = 300;
+export const INSTITUTION_MIN_LENGTH = 2;
+export const INSTITUTION_MAX_LENGTH = 150;
+export const OTHER_DETAILS_MAX_LENGTH = 100;
+export const EMAIL_MAX_LENGTH = 100;
 
 const ALLOWED_GENDER_SET = new Set(GENDER_OPTIONS.map((o) => o.value));
 const ALLOWED_CATEGORY_SET = new Set(CATEGORY_OPTIONS.map((o) => o.value));
@@ -562,6 +580,9 @@ export function getLiveFieldFeedback(
     if (!trimmed) {
       return null;
     }
+    if (trimmed.length > EMAIL_MAX_LENGTH) {
+      return { tone: 'error', message: `Email ID cannot exceed ${EMAIL_MAX_LENGTH} characters.` };
+    }
     if (isValidEmail(trimmed)) {
       return { tone: 'valid', message: 'Valid email ID.' };
     }
@@ -627,12 +648,22 @@ export function validateFormData(
     errors.mobile = 'Wrong mobile number.';
   }
 
-  if (data.email.trim() && !isValidEmail(data.email)) {
-    errors.email = 'Wrong email ID.';
+  const emailTrimmed = data.email.trim();
+  if (emailTrimmed) {
+    if (emailTrimmed.length > EMAIL_MAX_LENGTH) {
+      errors.email = `Email ID cannot exceed ${EMAIL_MAX_LENGTH} characters.`;
+    } else if (!isValidEmail(emailTrimmed)) {
+      errors.email = 'Wrong email ID.';
+    }
   }
 
-  if (!data.address.trim()) {
+  const addressTrimmed = data.address.trim();
+  if (!addressTrimmed) {
     errors.address = 'Please enter your full address.';
+  } else if (addressTrimmed.length < ADDRESS_MIN_LENGTH) {
+    errors.address = `Please enter a valid address (at least ${ADDRESS_MIN_LENGTH} characters).`;
+  } else if (addressTrimmed.length > ADDRESS_MAX_LENGTH) {
+    errors.address = `Address cannot exceed ${ADDRESS_MAX_LENGTH} characters.`;
   }
 
   if (!data.state || !ALLOWED_STATE_SET.has(data.state)) {
@@ -650,27 +681,44 @@ export function validateFormData(
     const qualKey = data.qualification as QualificationKey;
     if (!data.streamTrade || !streamSet.has(data.streamTrade)) {
       errors.streamTrade = 'Please select your stream / trade / degree.';
-    } else if (data.streamTrade === 'Other' && !data.otherDetails.trim()) {
-      errors.otherDetails = `${OTHER_DETAILS_LABELS[qualKey]}.`;
+    } else if (data.streamTrade === 'Other') {
+      const otherDetailsTrimmed = data.otherDetails.trim();
+      if (!otherDetailsTrimmed) {
+        errors.otherDetails = `${OTHER_DETAILS_LABELS[qualKey]}.`;
+      } else if (otherDetailsTrimmed.length > OTHER_DETAILS_MAX_LENGTH) {
+        errors.otherDetails = `Details cannot exceed ${OTHER_DETAILS_MAX_LENGTH} characters.`;
+      }
     }
     if (qualKey === 'ITI') {
       if (!data.institutionName || !ITI_NAME_SET.has(data.institutionName)) {
         errors.institutionName = 'Please select your ITI name.';
-      } else if (data.institutionName === 'Other' && data.otherInstitutionName.trim().length < 2) {
-        errors.otherInstitutionName = 'Please enter your ITI name.';
+      } else if (data.institutionName === 'Other') {
+        const otherInstTrimmed = data.otherInstitutionName.trim();
+        if (otherInstTrimmed.length < INSTITUTION_MIN_LENGTH) {
+          errors.otherInstitutionName = 'Please enter your ITI name.';
+        } else if (otherInstTrimmed.length > INSTITUTION_MAX_LENGTH) {
+          errors.otherInstitutionName = `ITI name cannot exceed ${INSTITUTION_MAX_LENGTH} characters.`;
+        }
       }
-    } else if (data.institutionName.trim().length < 2) {
-      const labelText = INSTITUTION_LABELS[qualKey].toLowerCase().replace(/\biti\b/, 'ITI');
-      errors.institutionName = `Please enter your ${labelText}.`;
+    } else {
+      const instTrimmed = data.institutionName.trim();
+      if (instTrimmed.length < INSTITUTION_MIN_LENGTH) {
+        const labelText = INSTITUTION_LABELS[qualKey].toLowerCase().replace(/\biti\b/, 'ITI');
+        errors.institutionName = `Please enter your ${labelText}.`;
+      } else if (instTrimmed.length > INSTITUTION_MAX_LENGTH) {
+        errors.institutionName = `${INSTITUTION_LABELS[qualKey]} cannot exceed ${INSTITUTION_MAX_LENGTH} characters.`;
+      }
     }
   }
 
   const yearNum = Number(data.passoutYear);
+  const refYear = isValidISODate(todayISO) ? Number(todayISO.slice(0, 4)) : new Date().getFullYear();
+  const maxPassoutYear = Math.max(PASSOUT_YEAR_MAX_FLOOR, refYear + 1);
   if (
     !data.passoutYear ||
     !/^\d{4}$/.test(data.passoutYear) ||
-    yearNum < 2000 ||
-    yearNum > 2027
+    yearNum < PASSOUT_YEAR_MIN ||
+    yearNum > maxPassoutYear
   ) {
     errors.passoutYear = 'Please select your passout year.';
   }
