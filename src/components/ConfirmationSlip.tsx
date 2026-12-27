@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Download } from 'lucide-react';
-import { EVENT_CONFIG } from '../eventConfig';
+import { EVENT_CONFIG } from '../../event/eventConfig';
 import { SubmissionResult } from '../utils/registrationLogic';
 import { downloadRegistrationSlipPng } from '../utils/slipImage';
 

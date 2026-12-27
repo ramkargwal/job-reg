@@ -1,5 +1,5 @@
 import { CalendarOff } from 'lucide-react';
-import { EVENT_CONFIG } from '../eventConfig';
+import { EVENT_CONFIG } from '../../event/eventConfig';
 
 interface RegistrationClosedProps {
   message: string;

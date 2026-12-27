@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ConfirmationSlip } from './components/ConfirmationSlip';
 import { RegistrationClosed } from './components/RegistrationClosed';
 import { RegistrationForm } from './components/RegistrationForm';
-import { EVENT_CONFIG, formatEventDocumentTitle, isLongEventTitle } from './eventConfig';
+import { EVENT_CONFIG, formatEventDocumentTitle, isLongEventTitle } from '../event/eventConfig';
 import {
   AppsScriptApiResponse,
   FormErrors,

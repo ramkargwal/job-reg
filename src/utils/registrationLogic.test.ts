@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { EVENT_CONFIG, formatEventDocumentTitle, isLongEventTitle } from '../eventConfig';
+import { EVENT_CONFIG, formatEventDocumentTitle, isLongEventTitle } from '../../event/eventConfig';
 import { buildSlipDetailRows, buildSlipFilename, formatSlipQualification } from './slipImage';
 import {
   DEFAULT_SCRIPT_URL,
@@ -488,14 +488,16 @@ test('Deliverable standalone-index.html and Code.gs parse cleanly with zero dupl
   assert.ok(html.includes('id="headerEvent"'));
   assert.ok(html.includes('id="headerDate"'));
 
-  const gs = fs.readFileSync('src/deliverables/Code.gs', 'utf8');
+  const gs = fs.readFileSync('event/Code.gs', 'utf8');
   assert.ok(!DEVANAGARI_RE.test(gs), 'Code.gs must be 100% English');
   assert.ok(!gs.includes('existingRowIndex'));
   assert.ok(!gs.includes('confirmUpdate'));
   assert.ok(!gs.includes('status: "duplicate"'));
   assert.ok(!gs.includes('ALLOW_UPDATES'));
   assert.doesNotThrow(() => new vm.Script(gs, { filename: 'Code.gs' }));
-  assert.ok(gs.includes('const EVENT_NAME = "Mega Job Fair";'));
+  assert.ok(!gs.includes('const EVENT_NAME ='));
+  assert.ok(!gs.includes('const EVENT_DATE ='));
+  assert.ok(gs.includes('Registration API is active. Status: '));
   assert.ok(gs.includes('const REG_PREFIX = "R";'));
   assert.ok(gs.includes('if (lastRow <= 1)'));
   assert.ok(gs.includes('const REGISTRATION_OPEN = true;'));
@@ -689,7 +691,7 @@ test('Retry, backoff, idempotency fingerprint, and 5-digit ID helpers behave acc
 });
 
 test('Code.gs VM simulation handles 1,000+ append-only submissions, row expansion, no skipped IDs, IST timestamps, JSON+query payload, and flush-before-unlock', () => {
-  const gs = fs.readFileSync('src/deliverables/Code.gs', 'utf8');
+  const gs = fs.readFileSync('event/Code.gs', 'utf8');
   const rows: string[][] = [];
   const propsMap = new Map<string, string>();
   const cacheMap = new Map<string, string>();

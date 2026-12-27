@@ -1,4 +1,4 @@
-import { EVENT_CONFIG } from '../eventConfig';
+import { EVENT_CONFIG } from '../../event/eventConfig';
 
 export interface OptionItem {
   label: string;
@@ -9,7 +9,7 @@ export type QualificationKey = '10th' | '12th' | 'ITI' | 'Diploma' | 'Graduation
 
 export const REG_PREFIX = EVENT_CONFIG.regPrefix;
 
-// Controlled from src/eventConfig.ts (aadhaarRequired)
+// Controlled from event/eventConfig.ts (AADHAAR_REQUIRED)
 export const AADHAAR_REQUIRED = EVENT_CONFIG.aadhaarRequired;
 
 export const SHEET_HEADERS = [

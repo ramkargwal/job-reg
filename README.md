@@ -24,15 +24,16 @@ A mobile-first online candidate registration portal built for the **Government I
 - **Accessibility & UX**: Native semantic HTML controls, clear `role="alert"` inline error messages, auto-scroll and focus to the first invalid field on submit, and 44px+ touch-friendly controls.
 - **Spam & Sheet Safety**: Hidden honeypot field (`website`) and formula-injection sanitization (`=`, `+`, `-`, `@`, tab, CR) before storing values.
 
-### Registration & Printable Confirmation Slip
+### Registration & Downloadable Confirmation Slip
 - **Fast Append-Only Registration**: Every valid submission is appended immediately with a new sequential Registration ID (`R0001`, `R0002`, ...)—no duplicate mobile cross-check or overwriting.
-- **A4 Print-Ready Slip**: Clean confirmation slip displaying only the candidate's Registration ID with `Print / Save` and `Fill New Form` actions and `@media print` styling.
+- **Client-Side PNG Confirmation Slip**: Displays the candidate's Registration ID with `Download Slip` (generates a crisp PNG containing Registration ID, Candidate Name, Father's Name, Qualification, and Experience purely in the browser with zero load on Apps Script), `Fill New Form`, and Hindi instructions (`कृपया एक ही बार रजिस्ट्रेशन करें।`).
 
 ### Persistence & Google Apps Script Deliverables
-- **Live Google Sheets Integration**: Both the React/Vite app (`src/App.tsx`, configurable via `VITE_SCRIPT_URL`) and `src/deliverables/standalone-index.html` submit directly to the deployed Google Apps Script `/exec` endpoint with retry handling for busy responses.
-- **Production Backend (`src/deliverables/`)**:
-  - `src/deliverables/Code.gs`: Lightweight Google Apps Script backend appending rows to the 23-column `Sheet1` schema with server-side validation, `LockService` concurrency protection, and O(1) `PropertiesService` counter tracking.
-  - `src/deliverables/standalone-index.html`: Self-contained HTML/CSS/JS frontend with the `/exec` URL configured.
+- **Live Google Sheets Integration**: Both the React/Vite app (`src/App.tsx`, configurable via `VITE_SCRIPT_URL` or `event/eventConfig.ts`) and `src/deliverables/standalone-index.html` submit directly to the deployed Google Apps Script `/exec` endpoint with retry handling for busy responses.
+- **Event Control Folder (`event/`)**:
+  - `event/Code.gs`: Zero-edit Google Apps Script backend (copy, paste, and deploy as-is for any new event) appending rows to the 23-column `Sheet1` schema with auto-setup, `LockService` concurrency protection, and O(1) `PropertiesService` counter tracking.
+  - `event/eventConfig.ts`: Single mistake-proof file where you edit `EVENT_NAME`, `EVENT_DATE`, and `SCRIPT_URL`.
+- **Optional Backup Deliverable (`src/deliverables/standalone-index.html`)**: Self-contained HTML/CSS/JS frontend copy.
 
 ## Tech Stack
 - **React 19** + **TypeScript**
@@ -45,32 +46,32 @@ A mobile-first online candidate registration portal built for the **Government I
 ├── .github/workflows/deploy.yml       # GitHub Pages CI/CD workflow
 ├── index.html                         # HTML entry point
 ├── vite.config.ts                     # Vite config (base: './')
+├── event/                             # ONLY folder you need for new events
+│   ├── Code.gs                        # Zero-edit Google Apps Script backend
+│   └── eventConfig.ts                 # Edit EVENT_NAME, EVENT_DATE & SCRIPT_URL
 ├── src/
-│   ├── eventConfig.ts                 # Single place to edit event name, date & Sheet URL
 │   ├── App.tsx                        # Main state & Google Apps Script submission flow
 │   ├── index.css                      # Tailwind & print styles
 │   ├── components/
 │   │   ├── RegistrationForm.tsx       # Responsive multi-section form
-│   │   └── ConfirmationSlip.tsx       # Print-ready confirmation slip
+│   │   └── ConfirmationSlip.tsx       # Downloadable PNG confirmation slip
 │   ├── utils/
 │   │   ├── registrationLogic.ts       # Pure validation, formatting & store logic
 │   │   └── registrationLogic.test.ts  # Unit tests
 │   └── deliverables/
-│       ├── Code.gs                    # Google Apps Script backend
-│       └── standalone-index.html      # Standalone Apps Script frontend
+│       └── standalone-index.html      # Optional standalone HTML backup
 ```
 
 ## Switching to a New Event (e.g., Apprenticeship Mela)
 
-1. **Create a new Google Sheet**: Open **Extensions → Apps Script**, paste `src/deliverables/Code.gs`, update `EVENT_NAME` and `EVENT_DATE` at the top, run `setupSheet()`, and deploy as a Web App (`Execute as: Me`, `Who has access: Anyone`). Copy the new `/exec` URL. Registration IDs automatically start fresh from `R0001` on every empty/new sheet (or call `resetRegistrationCounter()` if you reuse a cleared sheet).
-2. **Update `src/eventConfig.ts`** (for React / GitHub Pages): edit `instituteName`, `eventName`, `eventDate`, and `scriptUrl`. Long event titles like *Pradhan Mantri National Apprenticeship Mela* scale automatically in the header.
-3. **Update `src/deliverables/standalone-index.html`** (if hosting the standalone file): edit the matching `EVENT_CONFIG` block at the top of `<script>`.
-4. Push to `main` to publish automatically on GitHub Pages.
+1. **Create a new Google Sheet**: Open **Extensions → Apps Script**, paste `event/Code.gs` as-is (no edits and no manual `setupSheet()` needed — it auto-initializes on the first submission), and deploy as a Web App (`Execute as: Me`, `Who has access: Anyone`). Copy the new `/exec` URL. Registration IDs automatically start fresh from `R0001`.
+2. **Update `event/eventConfig.ts`**: Edit only the 3 lines at the top (`EVENT_NAME`, `EVENT_DATE`, and `SCRIPT_URL`). Long event titles like *Pradhan Mantri National Apprenticeship Mela* scale automatically in the header.
+3. Push to `main` to publish automatically on GitHub Pages, then submit one test entry to initialize the sheet and confirm everything works.
 
 ## Closing / Re-opening Registrations
 
 - **Instant (no redeploy needed)**: In your Google Sheet, go to **Extensions → Apps Script**, select **`closeRegistration`** from the function dropdown, and click **Run** to immediately close registrations on both server and portal. Select **`openRegistration`** and click **Run** to re-open.
-- **Via config file**: Set `registrationOpen: false` (or `true`) in `src/eventConfig.ts` (and `standalone-index.html` if used) and customize `registrationClosedMessage`.
+- **Via config file**: Set `REGISTRATION_OPEN = false` (or `true`) in `event/eventConfig.ts` (and `standalone-index.html` if used) and customize `REGISTRATION_CLOSED_MESSAGE`.
 
 ## Local Development
 

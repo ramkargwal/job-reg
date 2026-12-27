@@ -1,9 +1,7 @@
 // =====================================================================
-// EVENT CONFIGURATION
-// EVENT_NAME and EVENT_DATE are only used in the GET /exec status greeting;
-// they are NOT matched against the frontend, so a small difference never breaks submissions.
-const EVENT_NAME = "Mega Job Fair";
-const EVENT_DATE = "28 December 2026";
+// ZERO-EDIT BACKEND — Copy, Paste, and Deploy as-is for any new event.
+// No need to edit event name or date here; update them only in event/eventConfig.ts.
+// =====================================================================
 const SHEET_NAME = "Sheet1";
 const REG_PREFIX = "R";
 
@@ -231,7 +229,7 @@ function doGet(e) {
     });
   }
   return ContentService
-    .createTextOutput(EVENT_NAME + " (" + EVENT_DATE + ") Registration API is active.")
+    .createTextOutput("Registration API is active. Status: " + (isRegistrationOpen() ? "OPEN" : "CLOSED"))
     .setMimeType(ContentService.MimeType.TEXT);
 }
 
