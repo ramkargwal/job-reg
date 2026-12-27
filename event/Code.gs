@@ -44,9 +44,7 @@ const SHEET_HEADERS = [
   "Institution_Name",
   "Passout_Year",
   "Experience_Status",
-  "Experience_Years",
-  "Updated_At",
-  "Status"
+  "Experience_Years"
 ];
 
 const ALLOWED_GENDER = ["Male", "Female"];
@@ -246,10 +244,28 @@ function normalizeMobile(raw) {
   return digits;
 }
 
+const NAME_MIN_LENGTH = 2;
+const NAME_MAX_LENGTH = 60;
+
 function toTitleCase(raw) {
   return String(raw || "")
     .toLowerCase()
     .replace(/(^|[\s.'-])([a-z])/g, function (_, sep, ch) { return sep + ch.toUpperCase(); });
+}
+
+function validateNameField(raw, fieldType) {
+  const label = fieldType === "father" ? "father's name" : "name";
+  const capLabel = fieldType === "father" ? "Father's name" : "Name";
+  const cleaned = String(raw || "").replace(/\s+/g, " ").trim();
+  if (!cleaned) return "Please enter a valid " + label + " (at least " + NAME_MIN_LENGTH + " letters).";
+  if (cleaned.length > NAME_MAX_LENGTH) return capLabel + " cannot exceed " + NAME_MAX_LENGTH + " characters.";
+  if (!/^[A-Za-z. ]+$/.test(cleaned)) return "Only English letters, spaces, and dot (.) are allowed in " + label + ".";
+  if (!/^[A-Za-z]/.test(cleaned)) return capLabel + " must start with a letter.";
+  if (/\.\./.test(cleaned)) return "Double dots (..) are not allowed in " + label + ".";
+  if (/\s\./.test(cleaned)) return "Please check the placement of dot (.) in " + label + ".";
+  if ((cleaned.match(/[A-Za-z]/g) || []).length < NAME_MIN_LENGTH) return "Please enter a valid " + label + " with at least " + NAME_MIN_LENGTH + " letters.";
+  if (/([A-Za-z])\1\1/i.test(cleaned)) return "Please enter a valid " + label + " (repeated letters are not allowed).";
+  return "";
 }
 
 function isValidISODate(iso) {
@@ -391,8 +407,10 @@ function doPost(e) {
   const experienceYears = experienceStatus === "Experienced" ? String(data.experienceYears || "").trim() : "";
   const todayISO = getTodayISO();
 
-  if (candidateName.length < 2) return jsonResponse({ status: "error", message: "Please enter a valid name with at least 2 characters." });
-  if (fatherName.length < 2) return jsonResponse({ status: "error", message: "Please enter a valid father's name (at least 2 characters)." });
+  const candidateNameErr = validateNameField(candidateName, "candidate");
+  if (candidateNameErr) return jsonResponse({ status: "error", message: candidateNameErr });
+  const fatherNameErr = validateNameField(fatherName, "father");
+  if (fatherNameErr) return jsonResponse({ status: "error", message: fatherNameErr });
   if (!isValidISODate(dob) || dob > todayISO) return jsonResponse({ status: "error", message: "Please select a valid date of birth. Future dates are not allowed." });
   if (calculateAgeYears(dob, todayISO) < 14) return jsonResponse({ status: "error", message: "Minimum age not qualified (minimum 14 years required)." });
   if (ALLOWED_GENDER.indexOf(gender) === -1) return jsonResponse({ status: "error", message: "Please select a valid gender." });
@@ -400,7 +418,7 @@ function doPost(e) {
   if (AADHAAR_REQUIRED && !aadhaar) return jsonResponse({ status: "error", message: "Please enter your 12-digit Aadhaar number." });
   if (aadhaar !== "" && (!/^\d{12}$/.test(aadhaar) || !validateVerhoeff(aadhaar))) return jsonResponse({ status: "error", message: "Invalid Aadhaar number. Please check all 12 digits." });
   if (!isValidMobile(mobile)) return jsonResponse({ status: "error", message: "Wrong mobile number." });
-  if (!email || !isValidEmail(email)) return jsonResponse({ status: "error", message: "Wrong email ID." });
+  if (email !== "" && !isValidEmail(email)) return jsonResponse({ status: "error", message: "Wrong email ID." });
   if (!address) return jsonResponse({ status: "error", message: "Please enter your full address." });
   if (ALLOWED_STATES.indexOf(state) === -1) return jsonResponse({ status: "error", message: "Please select your state." });
   if (state === "Haryana" && HARYANA_DISTRICTS.indexOf(district) === -1) return jsonResponse({ status: "error", message: "Please select your district." });
@@ -421,7 +439,7 @@ function doPost(e) {
   }
 
   const yearNum = parseInt(passoutYear, 10);
-  if (!/^\d{4}$/.test(passoutYear) || isNaN(yearNum) || yearNum < 2000 || yearNum > 2026) return jsonResponse({ status: "error", message: "Please select a valid passout year." });
+  if (!/^\d{4}$/.test(passoutYear) || isNaN(yearNum) || yearNum < 2000 || yearNum > 2027) return jsonResponse({ status: "error", message: "Please select a valid passout year." });
   if (ALLOWED_EXPERIENCE_STATUS.indexOf(experienceStatus) === -1) return jsonResponse({ status: "error", message: "Please select your experience status." });
   if (experienceStatus === "Experienced" && ALLOWED_EXPERIENCE_YEARS.indexOf(experienceYears) === -1) return jsonResponse({ status: "error", message: "Please select your years of experience." });
 
@@ -495,7 +513,7 @@ function doPost(e) {
       sanitizeForSheet(fatherName), dob, gender, category, aadhaar, mobile,
       sanitizeForSheet(email), sanitizeForSheet(address), state, district,
       qualification, streamTrade, streamTrade === "Other" ? sanitizeForSheet(otherDetails) : "",
-      sanitizeForSheet(institutionName), passoutYear, experienceStatus, experienceYears, "", "New"
+      sanitizeForSheet(institutionName), passoutYear, experienceStatus, experienceYears
     ];
 
     sheet.getRange(targetRow, 1, 1, SHEET_HEADERS.length).setValues([newRow]);

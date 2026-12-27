@@ -21,9 +21,6 @@
       --success-bg: #ecfdf5;
       --success-border: #15803d;
       --success-text: #14532d;
-      --updated-bg: #eff6ff;
-      --updated-border: #1d4ed8;
-      --updated-text: #1e3a8a;
       --locked-bg: #fffbeb;
       --locked-border: #b45309;
       --locked-text: #78350f;
@@ -154,8 +151,6 @@
     .btn-secondary:hover { background: #eef5fc; }
     .slip-banner { border-radius: 10px; padding: 14px 16px; font-size: 17px; font-weight: 700; margin-bottom: 18px; border: 1.5px solid transparent; text-align: center; }
     .slip-banner.status-success { background: var(--success-bg); border-color: var(--success-border); color: var(--success-text); }
-    .slip-banner.status-updated { background: var(--updated-bg); border-color: var(--updated-border); color: var(--updated-text); }
-    .slip-banner.status-locked { background: var(--locked-bg); border-color: var(--locked-border); color: var(--locked-text); }
     .id-boxes { display: grid; grid-template-columns: 1fr; gap: 12px; margin-bottom: 18px; }
     .id-box { border: 1.5px solid rgba(11,79,138,.3); border-radius: 12px; padding: 24px 16px; text-align: center; background: #f8fafc; }
     .id-label { font-size: 14px; color: var(--muted); font-weight: 600; margin-bottom: 6px; }
@@ -224,12 +219,12 @@
         <div class="grid">
           <div class="field">
             <label for="candidateName">Candidate Name <span class="req">*</span></label>
-            <input type="text" id="candidateName" name="candidateName" autocomplete="name" placeholder="Enter your full name">
+            <input type="text" id="candidateName" name="candidateName" maxlength="60" autocomplete="name" placeholder="Enter your full name">
             <p class="error-msg" id="err-candidateName" role="alert"></p>
           </div>
           <div class="field">
             <label for="fatherName">Father's Name <span class="req">*</span></label>
-            <input type="text" id="fatherName" name="fatherName" placeholder="Enter father's full name">
+            <input type="text" id="fatherName" name="fatherName" maxlength="60" placeholder="Enter father's full name">
             <p class="error-msg" id="err-fatherName" role="alert"></p>
           </div>
           <div class="field">
@@ -275,7 +270,7 @@
             <p class="error-msg" id="err-mobile" role="alert"></p>
           </div>
           <div class="field">
-            <label for="email">Email ID <span class="req">*</span></label>
+            <label for="email">Email ID <span class="opt">(Optional)</span></label>
             <input type="email" id="email" name="email" autocomplete="email" placeholder="Enter your email ID">
             <p class="error-msg" id="err-email" role="alert"></p>
           </div>
@@ -542,10 +537,39 @@
       [2,7,9,3,8,0,6,4,1,5],[7,0,4,6,9,1,3,2,5,8]
     ];
 
+    const NAME_MIN_LENGTH = 2;
+    const NAME_MAX_LENGTH = 60;
     function toTitleCase(raw) {
       return String(raw || "")
         .toLowerCase()
         .replace(/(^|[\s.'-])([a-z])/g, function (_, sep, ch) { return sep + ch.toUpperCase(); });
+    }
+    function hasInvalidNameChars(raw) {
+      return /[^A-Za-z.\s]/.test(String(raw || ""));
+    }
+    function sanitizeNameInput(raw) {
+      return String(raw || "")
+        .replace(/[\r\n\t]+/g, " ")
+        .replace(/[^A-Za-z. ]/g, "")
+        .replace(/\.{2,}/g, ".")
+        .replace(/\s{2,}/g, " ")
+        .replace(/^[. ]+/, "")
+        .replace(/ \./g, " ")
+        .slice(0, NAME_MAX_LENGTH);
+    }
+    function validateNameField(raw, fieldType) {
+      const label = fieldType === "father" ? "father's name" : "name";
+      const capLabel = fieldType === "father" ? "Father's name" : "Name";
+      const cleaned = String(raw || "").replace(/\s+/g, " ").trim();
+      if (!cleaned) return "Please enter a valid " + label + " (at least " + NAME_MIN_LENGTH + " letters).";
+      if (cleaned.length > NAME_MAX_LENGTH) return capLabel + " cannot exceed " + NAME_MAX_LENGTH + " characters.";
+      if (!/^[A-Za-z. ]+$/.test(cleaned)) return "Only English letters, spaces, and dot (.) are allowed in " + label + ".";
+      if (!/^[A-Za-z]/.test(cleaned)) return capLabel + " must start with a letter.";
+      if (/\.\./.test(cleaned)) return "Double dots (..) are not allowed in " + label + ".";
+      if (/\s\./.test(cleaned)) return "Please check the placement of dot (.) in " + label + ".";
+      if ((cleaned.match(/[A-Za-z]/g) || []).length < NAME_MIN_LENGTH) return "Please enter a valid " + label + " with at least " + NAME_MIN_LENGTH + " letters.";
+      if (/([A-Za-z])\1\1/i.test(cleaned)) return "Please enter a valid " + label + " (repeated letters are not allowed).";
+      return "";
     }
     function isValidISODate(iso) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false;
@@ -638,7 +662,7 @@
       return now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0");
     }
 
-    for (let y = 2026; y >= 2000; y--) {
+    for (let y = 2027; y >= 2000; y--) {
       const opt = document.createElement("option");
       opt.value = String(y); opt.textContent = String(y);
       passoutYearSelect.appendChild(opt);
@@ -668,7 +692,7 @@
       formBannerError.textContent = msg || "";
       formBannerError.classList.toggle("visible", Boolean(msg));
     }
-    const touchedFields = { dob: false, aadhaar: false, mobile: false, email: false };
+    const touchedFields = { candidateName: false, fatherName: false, dob: false, aadhaar: false, mobile: false, email: false };
     function setFieldError(key, msg) {
       const hasErr = Boolean(msg);
       const errEl = document.getElementById("err-" + key);
@@ -691,6 +715,16 @@
     function getLiveError(key, val, isBlur) {
       const trimmed = String(val || "").trim();
       const todayISO = getTodayISO();
+      if (key === "candidateName" || key === "fatherName") {
+        const fieldType = key === "fatherName" ? "father" : "candidate";
+        const label = fieldType === "father" ? "father's name" : "name";
+        if (!trimmed) return isBlur ? "Please enter a valid " + label + " (at least " + NAME_MIN_LENGTH + " letters)." : "";
+        const err = validateNameField(val, fieldType);
+        if (err && !isBlur && (trimmed.match(/[A-Za-z]/g) || []).length < NAME_MIN_LENGTH && /^[A-Za-z. ]+$/.test(trimmed) && /^[A-Za-z]/.test(trimmed) && !/\.\./.test(trimmed) && !/\s\./.test(trimmed)) {
+          return "";
+        }
+        return err;
+      }
       if (key === "dob") {
         if (!trimmed) return isBlur ? "Please select your date of birth." : "";
         if (!isValidISODate(trimmed)) return isBlur ? "Please select a valid date of birth." : "";
@@ -712,7 +746,7 @@
         return !/^[6-9]/.test(digits) || isBlur ? "Wrong mobile number." : "";
       }
       if (key === "email") {
-        if (!trimmed) return isBlur ? "Please enter your email address." : "";
+        if (!trimmed) return "";
         if (isValidEmail(trimmed)) return "";
         return isBlur ? "Wrong email ID." : "";
       }
@@ -796,17 +830,43 @@
     dobInput.addEventListener("blur", function(){ applyLiveValidation("dob", true); });
     emailInput.addEventListener("input", function(){ applyLiveValidation("email", false); });
     emailInput.addEventListener("blur", function(){ applyLiveValidation("email", true); });
+    const nameWarnTimers = { candidateName: null, fatherName: null };
+    function clearNameWarnTimer(id) {
+      if (nameWarnTimers[id]) { clearTimeout(nameWarnTimers[id]); nameWarnTimers[id] = null; }
+    }
     ["candidateName","fatherName"].forEach(function(id){
       const el = document.getElementById(id);
       if (el) {
+        const label = id === "fatherName" ? "father's name" : "name";
         el.addEventListener("input", function(){
+          clearNameWarnTimer(id);
+          const rawVal = this.value;
           const pos = this.selectionStart;
-          const formatted = toTitleCase(this.value);
+          const hadInvalid = hasInvalidNameChars(rawVal);
+          const beforeCursor = typeof pos === "number" ? rawVal.slice(0, pos) : "";
+          const formatted = toTitleCase(sanitizeNameInput(rawVal));
           if (this.value !== formatted) {
             this.value = formatted;
-            if (typeof pos === "number") this.setSelectionRange(pos, pos);
+            if (typeof pos === "number") {
+              const nextPos = sanitizeNameInput(beforeCursor).length;
+              this.setSelectionRange(nextPos, nextPos);
+            }
           }
-          setFieldError(id,"");
+          if (hadInvalid) {
+            setFieldError(id, "Only English letters, spaces, and dot (.) are allowed in " + label + ".");
+            nameWarnTimers[id] = setTimeout(function() {
+              nameWarnTimers[id] = null;
+              setFieldError(id, getLiveError(id, el.value, false));
+            }, 2500);
+          } else {
+            applyLiveValidation(id, false);
+          }
+        });
+        el.addEventListener("blur", function(){
+          clearNameWarnTimer(id);
+          const cleaned = toTitleCase(sanitizeNameInput(this.value).replace(/\s+/g, " ").trim());
+          if (this.value !== cleaned) this.value = cleaned;
+          applyLiveValidation(id, true);
         });
       }
     });
@@ -873,8 +933,10 @@
         experienceYears: getSelectedRadioValue("experienceStatus") === "Experienced" ? experienceYearsSelect.value : "",
         website: websiteInput.value
       };
-      if (d.candidateName.length < 2) fail("candidateName", "Please enter a valid name with at least 2 characters.");
-      if (d.fatherName.length < 2) fail("fatherName", "Please enter a valid father's name (at least 2 characters).");
+      const candNameErr = validateNameField(d.candidateName, "candidate");
+      if (candNameErr) fail("candidateName", candNameErr);
+      const fathNameErr = validateNameField(d.fatherName, "father");
+      if (fathNameErr) fail("fatherName", fathNameErr);
       if (!d.dob) fail("dob", "Please select your date of birth.");
       else if (!isValidISODate(d.dob)) fail("dob", "Please select a valid date of birth.");
       else if (d.dob > todayISO) fail("dob", "Date of birth cannot be a future date.");
@@ -888,8 +950,7 @@
       }
       if (!d.mobile) fail("mobile", "Please enter your 10-digit mobile number.");
       else if (!isValidMobile(d.mobile)) fail("mobile", "Wrong mobile number.");
-      if (!d.email) fail("email", "Please enter your email address.");
-      else if (!isValidEmail(d.email)) fail("email", "Wrong email ID.");
+      if (d.email && !isValidEmail(d.email)) fail("email", "Wrong email ID.");
       if (!d.state || ALLOWED_STATES.indexOf(d.state) === -1) fail("state", "Please select your state.");
       else if (d.state === "Haryana" && (!d.district || HARYANA_DISTRICTS.indexOf(d.district) === -1)) fail("district", "Please select your district.");
       if (!d.address) fail("address", "Please enter your full address.");
@@ -905,7 +966,7 @@
         }
       }
       const yr = parseInt(d.passoutYear, 10);
-      if (!d.passoutYear || isNaN(yr) || yr < 2000 || yr > 2026) fail("passoutYear", "Please select your passout year.");
+      if (!d.passoutYear || isNaN(yr) || yr < 2000 || yr > 2027) fail("passoutYear", "Please select your passout year.");
       if (d.experienceStatus !== "Fresher" && d.experienceStatus !== "Experienced") fail("experienceStatus", "Please select your experience status.", form.querySelector('input[name="experienceStatus"]'));
       else if (d.experienceStatus === "Experienced" && EXPERIENCE_YEARS_OPTIONS.indexOf(d.experienceYears) === -1) fail("experienceYears", "Please select your years of experience.");
       if (order.length > 0) {
@@ -918,27 +979,18 @@
     }
 
     function showSlip(result) {
-      slipBanner.className = "slip-banner";
+      slipBanner.className = "slip-banner status-success";
       slipBanner.textContent = "";
-      if (result.status === "success") {
-        slipBanner.classList.add("status-success");
-        const titleEl = document.createElement("div");
-        titleEl.textContent = "Registration Successful!";
-        const noteEl = document.createElement("p");
-        noteEl.textContent = "आगे की प्रक्रिया के लिए कृपया नीचे से अपनी रजिस्ट्रेशन स्लिप डाउनलोड कर लें।";
-        noteEl.style.margin = "6px 0 0";
-        noteEl.style.fontSize = "14.5px";
-        noteEl.style.fontWeight = "500";
-        noteEl.style.lineHeight = "1.55";
-        slipBanner.appendChild(titleEl);
-        slipBanner.appendChild(noteEl);
-      } else if (result.status === "updated") {
-        slipBanner.classList.add("status-updated");
-        slipBanner.textContent = "Your details have been updated — your existing Registration ID remains the same.";
-      } else {
-        slipBanner.classList.add("status-locked");
-        slipBanner.textContent = "Updates are closed — your existing Registration ID is shown below.";
-      }
+      const titleEl = document.createElement("div");
+      titleEl.textContent = "Registration Successful!";
+      const noteEl = document.createElement("p");
+      noteEl.textContent = "आगे की प्रक्रिया के लिए कृपया नीचे से अपनी रजिस्ट्रेशन स्लिप डाउनलोड कर लें।";
+      noteEl.style.margin = "6px 0 0";
+      noteEl.style.fontSize = "14.5px";
+      noteEl.style.fontWeight = "500";
+      noteEl.style.lineHeight = "1.55";
+      slipBanner.appendChild(titleEl);
+      slipBanner.appendChild(noteEl);
       slipRegId.textContent = result.registrationId || "";
       form.classList.add("hidden"); confirmationSlip.classList.remove("hidden");
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1054,7 +1106,7 @@
           pendingRequest = null; clearPendingRequest();
           showClosedCard(result.message);
           window.scrollTo({ top: 0, behavior: "smooth" });
-        } else if (result && (result.status === "success" || result.status === "updated" || result.status === "locked")) {
+        } else if (result && result.status === "success") {
           pendingRequest = null; clearPendingRequest();
           lastSlipDetails = {
             candidateName: payload.candidateName,
@@ -1088,7 +1140,6 @@
 
     const downloadSlipBtn = document.getElementById("downloadSlipBtn");
     const downloadNotice = document.getElementById("downloadNotice");
-    let lastSlipStatus = "success";
     let lastSlipDetails = null;
 
     function buildSlipFilename(regId, evName) {
@@ -1205,13 +1256,12 @@
       ctx.restore();
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
       const bY = cardY + headerH + 36, bH = 74;
-      const isOk = !lastSlipStatus || lastSlipStatus === "success";
       drawRoundRect(ctx, innerX, bY, innerW, bH, 14);
-      ctx.fillStyle = isOk ? "#ecfdf5" : lastSlipStatus === "updated" ? "#eff6ff" : "#fffbeb"; ctx.fill();
-      ctx.strokeStyle = isOk ? "#15803d" : lastSlipStatus === "updated" ? "#1d4ed8" : "#b45309"; ctx.lineWidth = 2; ctx.stroke();
-      ctx.fillStyle = isOk ? "#14532d" : lastSlipStatus === "updated" ? "#1e3a8a" : "#78350f";
+      ctx.fillStyle = "#ecfdf5"; ctx.fill();
+      ctx.strokeStyle = "#15803d"; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = "#14532d";
       ctx.font = "700 26px " + font;
-      ctx.fillText(isOk ? "Registration Successful!" : lastSlipStatus === "updated" ? "Registration Updated!" : "Existing Registration ID", width / 2, bY + bH / 2 + 1);
+      ctx.fillText("Registration Successful!", width / 2, bY + bH / 2 + 1);
       const idY = bY + bH + 24, idH = 140;
       drawRoundRect(ctx, innerX, idY, innerW, idH, 18);
       ctx.fillStyle = "#f8fafc"; ctx.fill();
@@ -1277,7 +1327,6 @@
 
     const origShowSlip = showSlip;
     showSlip = function(result) {
-      lastSlipStatus = (result && result.status) || "success";
       downloadNotice.classList.add("hidden");
       downloadNotice.classList.remove("is-error");
       downloadNotice.textContent = "";
@@ -1303,7 +1352,9 @@
       pendingRequest = null;
       lastSlipDetails = null;
       clearPendingRequest();
+      clearNameWarnTimer("candidateName"); clearNameWarnTimer("fatherName");
       form.reset(); clearAllErrors();
+      touchedFields.candidateName = false; touchedFields.fatherName = false;
       touchedFields.dob = false; touchedFields.aadhaar = false; touchedFields.mobile = false; touchedFields.email = false;
       streamTradeSelect.innerHTML = "";
       const ph = document.createElement("option"); ph.value = ""; ph.textContent = "-- Select --";

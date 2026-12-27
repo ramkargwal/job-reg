@@ -11,6 +11,7 @@ import {
   INSTITUTION_LABELS,
   INSTITUTION_PLACEHOLDERS,
   ITI_NAME_OPTIONS,
+  NAME_MAX_LENGTH,
   OTHER_DETAILS_LABELS,
   PASSOUT_YEARS,
   QUALIFICATION_OPTIONS,
@@ -157,18 +158,16 @@ export function RegistrationForm({
               id="candidateName"
               name="candidateName"
               type="text"
+              maxLength={NAME_MAX_LENGTH}
               autoComplete="name"
               placeholder="Enter your full name"
               value={formData.candidateName}
               aria-invalid={Boolean(errors.candidateName)}
               onChange={(e) => onFieldChange('candidateName', e.target.value)}
+              onBlur={(e) => onFieldBlur('candidateName', e.currentTarget.value)}
               className={`${INPUT_CLASS_BASE} ${inputBorderClass('candidateName')}`}
             />
-            {errors.candidateName && (
-              <p role="alert" className="m-0 text-[13.5px] font-medium text-[#b91c1c]">
-                {errors.candidateName}
-              </p>
-            )}
+            {renderLiveFeedback('candidateName')}
           </div>
 
           <div className="flex flex-col gap-1.5">
@@ -179,17 +178,15 @@ export function RegistrationForm({
               id="fatherName"
               name="fatherName"
               type="text"
+              maxLength={NAME_MAX_LENGTH}
               placeholder="Enter father's full name"
               value={formData.fatherName}
               aria-invalid={Boolean(errors.fatherName)}
               onChange={(e) => onFieldChange('fatherName', e.target.value)}
+              onBlur={(e) => onFieldBlur('fatherName', e.currentTarget.value)}
               className={`${INPUT_CLASS_BASE} ${inputBorderClass('fatherName')}`}
             />
-            {errors.fatherName && (
-              <p role="alert" className="m-0 text-[13.5px] font-medium text-[#b91c1c]">
-                {errors.fatherName}
-              </p>
-            )}
+            {renderLiveFeedback('fatherName')}
           </div>
 
           <div className="flex flex-col gap-1.5">
@@ -337,7 +334,8 @@ export function RegistrationForm({
 
           <div className="flex flex-col gap-1.5">
             <label htmlFor="email" className="text-[15px] font-semibold text-[#102438]">
-              Email ID <span className="text-[#b91c1c]">*</span>
+              Email ID{' '}
+              <span className="text-[13px] font-normal text-[#4b6075]">(Optional)</span>
             </label>
             <input
               id="email"

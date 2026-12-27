@@ -34,11 +34,7 @@ export const SHEET_HEADERS = [
   'Passout_Year',
   'Experience_Status',
   'Experience_Years',
-  'Updated_At',
-  'Status',
 ] as const;
-
-export const UPDATE_LOG_HEADERS = ['Logged_At', ...SHEET_HEADERS] as const;
 
 export const GENDER_OPTIONS: OptionItem[] = [
   { label: 'Male', value: 'Male' },
@@ -241,8 +237,8 @@ export const QUALIFICATION_OPTIONS: Record<QualificationKey, OptionItem[]> = {
   ],
 };
 
-export const PASSOUT_YEARS: string[] = Array.from({ length: 27 }, (_, idx) =>
-  String(2026 - idx),
+export const PASSOUT_YEARS: string[] = Array.from({ length: 28 }, (_, idx) =>
+  String(2027 - idx),
 );
 
 export const EXPERIENCE_STATUS_OPTIONS: OptionItem[] = [
@@ -291,6 +287,8 @@ export const VERHOEFF_P: number[][] = [
 export const VERHOEFF_INV: number[] = [0, 4, 3, 2, 1, 5, 6, 7, 8, 9];
 
 export const MIN_AGE_YEARS = 14;
+export const NAME_MIN_LENGTH = 2;
+export const NAME_MAX_LENGTH = 60;
 
 const ALLOWED_GENDER_SET = new Set(GENDER_OPTIONS.map((o) => o.value));
 const ALLOWED_CATEGORY_SET = new Set(CATEGORY_OPTIONS.map((o) => o.value));
@@ -311,6 +309,54 @@ export function toTitleCase(raw: string): string {
   return String(raw || '')
     .toLowerCase()
     .replace(/(^|[\s.'-])([a-z])/g, (_, sep: string, ch: string) => sep + ch.toUpperCase());
+}
+
+export function hasInvalidNameChars(raw: string): boolean {
+  return /[^A-Za-z.\s]/.test(String(raw || ''));
+}
+
+export function sanitizeNameInput(raw: string): string {
+  return String(raw || '')
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(/[^A-Za-z. ]/g, '')
+    .replace(/\.{2,}/g, '.')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/^[. ]+/, '')
+    .replace(/ \./g, ' ')
+    .slice(0, NAME_MAX_LENGTH);
+}
+
+export function validateNameField(raw: string, fieldType: 'candidate' | 'father'): string | null {
+  const label = fieldType === 'father' ? "father's name" : 'name';
+  const capLabel = fieldType === 'father' ? "Father's name" : 'Name';
+  const cleaned = String(raw || '').replace(/\s+/g, ' ').trim();
+
+  if (!cleaned) {
+    return `Please enter a valid ${label} (at least ${NAME_MIN_LENGTH} letters).`;
+  }
+  if (cleaned.length > NAME_MAX_LENGTH) {
+    return `${capLabel} cannot exceed ${NAME_MAX_LENGTH} characters.`;
+  }
+  if (!/^[A-Za-z. ]+$/.test(cleaned)) {
+    return `Only English letters, spaces, and dot (.) are allowed in ${label}.`;
+  }
+  if (!/^[A-Za-z]/.test(cleaned)) {
+    return `${capLabel} must start with a letter.`;
+  }
+  if (/\.\./.test(cleaned)) {
+    return `Double dots (..) are not allowed in ${label}.`;
+  }
+  if (/\s\./.test(cleaned)) {
+    return `Please check the placement of dot (.) in ${label}.`;
+  }
+  const letterCount = (cleaned.match(/[A-Za-z]/g) || []).length;
+  if (letterCount < NAME_MIN_LENGTH) {
+    return `Please enter a valid ${label} with at least ${NAME_MIN_LENGTH} letters.`;
+  }
+  if (/([A-Za-z])\1\1/i.test(cleaned)) {
+    return `Please enter a valid ${label} (repeated letters are not allowed).`;
+  }
+  return null;
 }
 
 export function isValidISODate(iso: string): boolean {
@@ -425,7 +471,7 @@ export function getTodayISODate(referenceDate: Date = new Date()): string {
   return `${y}-${m}-${d}`;
 }
 
-export type LiveValidatedFieldKey = 'dob' | 'aadhaar' | 'mobile' | 'email';
+export type LiveValidatedFieldKey = 'candidateName' | 'fatherName' | 'dob' | 'aadhaar' | 'mobile' | 'email';
 
 export interface FieldFeedback {
   tone: 'valid' | 'error';
@@ -441,6 +487,24 @@ export function getLiveFieldFeedback(
   const todayISO = options.todayISO ?? getTodayISODate();
   const isBlur = options.isBlur ?? false;
   const trimmed = value.trim();
+
+  if (field === 'candidateName' || field === 'fatherName') {
+    const fieldType = field === 'fatherName' ? 'father' : 'candidate';
+    const label = fieldType === 'father' ? "father's name" : 'name';
+    if (!trimmed) {
+      return isBlur
+        ? { tone: 'error', message: `Please enter a valid ${label} (at least ${NAME_MIN_LENGTH} letters).` }
+        : null;
+    }
+    const err = validateNameField(value, fieldType);
+    if (err) {
+      if (!isBlur && (trimmed.match(/[A-Za-z]/g) || []).length < NAME_MIN_LENGTH && /^[A-Za-z. ]+$/.test(trimmed) && /^[A-Za-z]/.test(trimmed) && !/\.\./.test(trimmed) && !/\s\./.test(trimmed)) {
+        return null;
+      }
+      return { tone: 'error', message: err };
+    }
+    return { tone: 'valid', message: fieldType === 'father' ? "Valid father's name." : 'Valid name.' };
+  }
 
   if (field === 'dob') {
     if (!trimmed) {
@@ -500,7 +564,7 @@ export function getLiveFieldFeedback(
 
   if (field === 'email') {
     if (!trimmed) {
-      return isBlur ? { tone: 'error', message: 'Please enter your email address.' } : null;
+      return null;
     }
     if (isValidEmail(trimmed)) {
       return { tone: 'valid', message: 'Valid email ID.' };
@@ -519,12 +583,14 @@ export function validateFormData(
   const aadhaarRequired = options.aadhaarRequired ?? AADHAAR_REQUIRED;
   const todayISO = options.todayISO ?? getTodayISODate();
 
-  if (data.candidateName.trim().length < 2) {
-    errors.candidateName = 'Please enter a valid name with at least 2 characters.';
+  const candidateNameErr = validateNameField(data.candidateName, 'candidate');
+  if (candidateNameErr) {
+    errors.candidateName = candidateNameErr;
   }
 
-  if (data.fatherName.trim().length < 2) {
-    errors.fatherName = "Please enter a valid father's name (at least 2 characters).";
+  const fatherNameErr = validateNameField(data.fatherName, 'father');
+  if (fatherNameErr) {
+    errors.fatherName = fatherNameErr;
   }
 
   const dobTrimmed = data.dob.trim();
@@ -565,9 +631,7 @@ export function validateFormData(
     errors.mobile = 'Wrong mobile number.';
   }
 
-  if (!data.email.trim()) {
-    errors.email = 'Please enter your email address.';
-  } else if (!isValidEmail(data.email)) {
+  if (data.email.trim() && !isValidEmail(data.email)) {
     errors.email = 'Wrong email ID.';
   }
 
@@ -610,7 +674,7 @@ export function validateFormData(
     !data.passoutYear ||
     !/^\d{4}$/.test(data.passoutYear) ||
     yearNum < 2000 ||
-    yearNum > 2026
+    yearNum > 2027
   ) {
     errors.passoutYear = 'Please select your passout year.';
   }
@@ -660,7 +724,7 @@ export function formatRegistrationId(counter: number): string {
 }
 
 export interface SubmissionResult {
-  status: 'success' | 'updated' | 'locked' | 'closed' | 'error';
+  status: 'success' | 'closed' | 'error';
   registrationId?: string;
   serialNo?: number;
   message: string;
@@ -678,132 +742,16 @@ export interface SubmissionResult {
   };
 }
 
-export interface DemoStoreRecord {
-  serialNo: number;
-  registrationId: string;
-  submittedAt: string;
-  updatedAt: string;
-  status: 'New' | 'Updated';
-  data: Record<string, string>;
-}
-
-export interface DemoStoreState {
-  lastRegNo: number;
-  records: DemoStoreRecord[];
-  updateLog: { loggedAt: string; record: DemoStoreRecord }[];
-}
-
-export function createEmptyDemoStore(): DemoStoreState {
-  return {
-    lastRegNo: 0,
-    records: [],
-    updateLog: [],
-  };
-}
-
-export function processRegistrationInStore(
-  store: DemoStoreState,
-  formData: RegistrationFormData,
-  options: { now?: Date } = {},
-): { nextStore: DemoStoreState; result: SubmissionResult } {
-  if (formData.website && formData.website.trim() !== '') {
-    return {
-      nextStore: store,
-      result: { status: 'error', message: 'Invalid request.' },
-    };
-  }
-
-  const now = options.now ?? new Date();
-  const nowISO = now.toISOString();
-
-  const errors = validateFormData(formData, { todayISO: getTodayISODate(now) });
-  const firstError = Object.values(errors)[0];
-  if (firstError) {
-    return {
-      nextStore: store,
-      result: { status: 'error', message: firstError },
-    };
-  }
-
-  const mobile = normalizeMobile(formData.mobile);
-  const formattedCandidateName = toTitleCase(formData.candidateName.replace(/\s+/g, ' ').trim());
-  const formattedFatherName = toTitleCase(formData.fatherName.replace(/\s+/g, ' ').trim());
-  const rowPayload: Record<string, string> = {
-    Candidate_Name: sanitizeForSheet(formattedCandidateName),
-    Father_Name: sanitizeForSheet(formattedFatherName),
-    DOB: formData.dob.trim(),
-    Gender: formData.gender,
-    Category: formData.category,
-    Aadhaar_No: formData.aadhaar.trim(),
-    Mobile_No: mobile,
-    Email_ID: sanitizeForSheet(formData.email.trim()),
-    Full_Address: sanitizeForSheet(formData.address.trim()),
-    State: formData.state,
-    District: formData.state === 'Haryana' ? formData.district : '',
-    Qualification: formData.qualification,
-    Stream_Trade_Degree: formData.streamTrade,
-    Other_Details: formData.streamTrade === 'Other' ? sanitizeForSheet(formData.otherDetails.trim()) : '',
-    Institution_Name: sanitizeForSheet(
-      formData.qualification === 'ITI' && formData.institutionName === 'Other'
-        ? formData.otherInstitutionName.trim()
-        : formData.institutionName.trim(),
-    ),
-    Passout_Year: formData.passoutYear,
-    Experience_Status: formData.experienceStatus,
-    Experience_Years: formData.experienceStatus === 'Experienced' ? formData.experienceYears : '',
-  };
-
-  const experienceLabel =
-    formData.experienceStatus === 'Experienced'
-      ? `Experienced (${formData.experienceYears})`
-      : formData.experienceStatus;
-
-  const nextCounter = store.lastRegNo + 1;
-  const newRecord: DemoStoreRecord = {
-    serialNo: store.records.length + 1,
-    registrationId: formatRegistrationId(nextCounter),
-    submittedAt: nowISO,
-    updatedAt: '',
-    status: 'New',
-    data: rowPayload,
-  };
-
-  return {
-    nextStore: {
-      ...store,
-      lastRegNo: nextCounter,
-      records: [...store.records, newRecord],
-    },
-    result: {
-      status: 'success',
-      registrationId: newRecord.registrationId,
-      serialNo: newRecord.serialNo,
-      timestamp: nowISO,
-      message: 'Registration Successful!',
-      summary: {
-        candidateName: formattedCandidateName,
-        fatherName: formattedFatherName,
-        qualificationLabel: getQualificationLabel(formData.qualification),
-        streamLabel: getStreamLabel(formData.qualification, formData.streamTrade),
-        otherDetails: formData.streamTrade === 'Other' ? formData.otherDetails.trim() : '',
-        experienceLabel,
-        timestampLabel: formatDisplayDateTime(nowISO),
-      },
-    },
-  };
-}
-
 export const DEFAULT_SCRIPT_URL = EVENT_CONFIG.scriptUrl;
 export const REQUEST_TIMEOUT_MS = 25000;
 export const STATUS_CHECK_TIMEOUT_MS = 8000;
 export const MAX_SUBMIT_RETRIES = 3;
 
 export interface AppsScriptApiResponse {
-  status?: 'success' | 'updated' | 'locked' | 'closed' | 'error';
+  status?: 'success' | 'closed' | 'error';
   registrationId?: string;
   serialNo?: number | string;
   submittedAt?: string;
-  updatedAt?: string;
   busy?: boolean;
   deduplicated?: boolean;
   message?: string;
@@ -895,36 +843,21 @@ export function mapApiResponseToSubmissionResult(
     };
   }
 
-  if (api.status === 'locked') {
+  if (api.status === 'success') {
     const parsedSerial = Number(api.serialNo);
-    return {
-      status: 'locked',
-      registrationId: String(api.registrationId || ''),
-      serialNo: Number.isFinite(parsedSerial) ? parsedSerial : undefined,
-      message:
-        api.message || 'Updates are closed — your existing Registration ID is shown below.',
-    };
-  }
-
-  if (api.status === 'success' || api.status === 'updated') {
-    const parsedSerial = Number(api.serialNo);
-    const timestamp = api.updatedAt || api.submittedAt || new Date().toISOString();
+    const timestamp = api.submittedAt || new Date().toISOString();
     const experienceLabel =
       payload.experienceStatus === 'Experienced'
         ? `Experienced (${payload.experienceYears})`
         : payload.experienceStatus;
 
     return {
-      status: api.status,
+      status: 'success',
       registrationId: String(api.registrationId || ''),
       serialNo: Number.isFinite(parsedSerial) ? parsedSerial : undefined,
       timestamp,
       deduplicated: Boolean(api.deduplicated),
-      message:
-        api.message ||
-        (api.status === 'updated'
-          ? 'Your details have been updated — your existing Registration ID remains the same.'
-          : 'Registration Successful!'),
+      message: api.message || 'Registration Successful!',
       summary: {
         candidateName: payload.candidateName,
         fatherName: payload.fatherName,

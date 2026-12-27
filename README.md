@@ -8,12 +8,12 @@ A mobile-first online candidate registration portal built for the **Government I
 
 ### Candidate Registration Form
 - **Personal Information**: Candidate Name and Father's Name (auto-formatted to Title Case), Date of Birth (minimum age 14 years enforced), Category (`General`, `OBC`, `SC`, `ST`, `EWS`), Gender (`Male`, `Female`), and optional 12-digit Aadhaar Number.
-- **Contact & Address**: 10-digit Indian Mobile Number, Email ID, State selector (`Haryana`, `Rajasthan`, `Punjab`, `Uttar Pradesh`, `Himachal Pradesh`, `Uttarakhand`, `Other`), conditional **District** dropdown containing all 23 Haryana districts (including `Hansi` and `Hisar`), and Full Address.
+- **Contact & Address**: 10-digit Indian Mobile Number, optional Email ID, State selector (`Haryana`, `Rajasthan`, `Punjab`, `Uttar Pradesh`, `Himachal Pradesh`, `Uttarakhand`, `Other`), conditional **District** dropdown containing all 23 Haryana districts (including `Hansi` and `Hisar`), and Full Address.
 - **Educational Qualification**: Dynamic conditional flows for `10th`, `12th`, `ITI`, `Diploma`, and `Graduation`:
   - Alphabetically sorted board, stream, trade (47 ITI trades), branch, and degree lists, each ending with an `Other` free-text option.
   - Dynamic institution label (`School Name`, `ITI Name`, or `Institute Name`).
   - Curated dropdown of 15 local ITIs (plus `Other` text input) when `ITI` is selected.
-  - Passout Year selector (`2000`–`2026`).
+  - Passout Year selector (`2000`–`2027`).
 - **Work Experience**: `Fresher` / `Experienced` selection with a conditional `Years of Experience` dropdown (`1 Year` through `10 Years`, plus `More than 10 Years`).
 
 ### Real-Time Validation & Security
@@ -31,8 +31,8 @@ A mobile-first online candidate registration portal built for the **Government I
 ### Persistence & Google Apps Script Deliverables
 - **Live Google Sheets Integration**: Both the React/Vite app (`src/App.tsx`, configurable via `VITE_SCRIPT_URL` or `event/eventConfig.ts`) and `src/deliverables/standalone-index.html` submit directly to the deployed Google Apps Script `/exec` endpoint with retry handling for busy responses.
 - **Event Control Folder (`event/`)**:
-  - `event/Code.gs`: Zero-edit Google Apps Script backend (copy, paste, and deploy as-is for any new event) appending rows to the 23-column `Sheet1` schema with auto-setup, `LockService` concurrency protection, and O(1) `PropertiesService` counter tracking.
-  - `event/eventConfig.ts`: Single mistake-proof file where you edit `EVENT_NAME`, `EVENT_DATE`, and `SCRIPT_URL`.
+  - `event/Code.gs`: Zero-edit Google Apps Script backend (copy, paste, and deploy as-is for any new event) appending rows to the 21-column `Sheet1` schema with auto-setup, `LockService` concurrency protection, and O(1) `PropertiesService` counter tracking.
+  - `event/eventConfig.ts`: Single mistake-proof file where you edit `EVENT_NAME`, `EVENT_DATE`, and `SCRIPT_URL` (`index.html` title and OpenGraph link preview tags stay in sync automatically at build time).
 - **Optional Backup Deliverable (`src/deliverables/standalone-index.html`)**: Self-contained HTML/CSS/JS frontend copy.
 
 ## Tech Stack
@@ -54,6 +54,7 @@ A mobile-first online candidate registration portal built for the **Government I
 │   ├── index.css                      # Tailwind & print styles
 │   ├── components/
 │   │   ├── RegistrationForm.tsx       # Responsive multi-section form
+│   │   ├── RegistrationClosed.tsx     # Registration closed notice screen
 │   │   └── ConfirmationSlip.tsx       # Downloadable PNG confirmation slip
 │   ├── utils/
 │   │   ├── registrationLogic.ts       # Pure validation, formatting & store logic
@@ -97,4 +98,4 @@ npm run build
 1. Push this repository to GitHub with `main` as your default branch.
 2. In your repository, go to **Settings → Pages**.
 3. Under **Build and deployment → Source**, select **GitHub Actions**.
-4. Every push to `main` (or manual trigger via **Actions → Deploy to GitHub Pages → Run workflow**) builds `./dist` using `npm install --legacy-peer-deps` and deploys it via `actions/deploy-pages@v4`.
+4. Every push to `main` (or manual trigger via **Actions → Deploy to GitHub Pages → Run workflow**) runs `npm run lint` and unit tests, builds `./dist` using `npm install --legacy-peer-deps`, and deploys it via `actions/deploy-pages@v4`.

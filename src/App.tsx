@@ -20,15 +20,17 @@ import {
   createEmptyFormData,
   generateRequestId,
   getLiveFieldFeedback,
+  hasInvalidNameChars,
   isRetryableHttpStatus,
   isValidScriptUrl,
   mapApiResponseToSubmissionResult,
+  sanitizeNameInput,
   shouldRetryApiResponse,
   toTitleCase,
   validateFormData,
 } from './utils/registrationLogic';
 
-const LIVE_FIELDS: LiveValidatedFieldKey[] = ['dob', 'aadhaar', 'mobile', 'email'];
+const LIVE_FIELDS: LiveValidatedFieldKey[] = ['candidateName', 'fatherName', 'dob', 'aadhaar', 'mobile', 'email'];
 const PENDING_REQUEST_STORAGE_KEY = 'jobfair_pending_request_v1';
 
 interface PendingRequestRecord {
@@ -161,7 +163,23 @@ export default function App() {
   const [closedMessage, setClosedMessage] = useState<string>(EVENT_CONFIG.registrationClosedMessage);
   const submittingRef = useRef(false);
   const pendingRequestRef = useRef<PendingRequestRecord | null>(null);
+  const nameWarnTimersRef = useRef<Partial<Record<'candidateName' | 'fatherName', number>>>({});
   const longTitle = isLongEventTitle(EVENT_CONFIG.eventName);
+
+  const clearNameWarnTimer = (field: 'candidateName' | 'fatherName') => {
+    const timerId = nameWarnTimersRef.current[field];
+    if (typeof timerId === 'number') {
+      window.clearTimeout(timerId);
+      delete nameWarnTimersRef.current[field];
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      clearNameWarnTimer('candidateName');
+      clearNameWarnTimer('fatherName');
+    };
+  }, []);
 
   useEffect(() => {
     const title = formatEventDocumentTitle(EVENT_CONFIG);
@@ -230,11 +248,30 @@ export default function App() {
   };
 
   const handleFieldChange = (field: FormFieldKey, value: string) => {
-    const nextValue =
-      field === 'candidateName' || field === 'fatherName' ? toTitleCase(value) : value;
-    setFormData((prev) => ({ ...prev, [field]: nextValue }));
+    if (field === 'candidateName' || field === 'fatherName') {
+      clearNameWarnTimer(field);
+      const hadInvalidChar = hasInvalidNameChars(value);
+      const nextValue = toTitleCase(sanitizeNameInput(value));
+      setFormData((prev) => ({ ...prev, [field]: nextValue }));
+      if (hadInvalidChar) {
+        const label = field === 'fatherName' ? "father's name" : 'name';
+        setErrors((prev) => ({
+          ...prev,
+          [field]: `Only English letters, spaces, and dot (.) are allowed in ${label}.`,
+        }));
+        nameWarnTimersRef.current[field] = window.setTimeout(() => {
+          delete nameWarnTimersRef.current[field];
+          applyLiveError(field, nextValue, false);
+        }, 2500);
+      } else {
+        applyLiveError(field, nextValue, Boolean(touched[field]));
+      }
+      setBannerError('');
+      return;
+    }
+    setFormData((prev) => ({ ...prev, [field]: value }));
     if (isLiveField(field)) {
-      applyLiveError(field, nextValue, Boolean(touched[field]));
+      applyLiveError(field, value, Boolean(touched[field]));
     } else {
       clearErrorKeys([field]);
     }
@@ -244,6 +281,13 @@ export default function App() {
   const handleFieldBlur = (field: FormFieldKey, value: string) => {
     if (!isLiveField(field)) return;
     setTouched((prev) => (prev[field] ? prev : { ...prev, [field]: true }));
+    if (field === 'candidateName' || field === 'fatherName') {
+      clearNameWarnTimer(field);
+      const cleaned = toTitleCase(sanitizeNameInput(value).replace(/\s+/g, ' ').trim());
+      setFormData((prev) => (prev[field] === cleaned ? prev : { ...prev, [field]: cleaned }));
+      applyLiveError(field, cleaned, true);
+      return;
+    }
     applyLiveError(field, value, true);
   };
 
@@ -327,6 +371,8 @@ export default function App() {
     if (firstInvalid) {
       setErrors(validationErrors);
       setTouched({
+        candidateName: true,
+        fatherName: true,
         dob: true,
         aadhaar: true,
         mobile: true,
@@ -405,6 +451,8 @@ export default function App() {
   const handleNewForm = () => {
     submittingRef.current = false;
     pendingRequestRef.current = null;
+    clearNameWarnTimer('candidateName');
+    clearNameWarnTimer('fatherName');
     clearPendingRequestStorage();
     setFormData(createEmptyFormData());
     setErrors({});

@@ -16,19 +16,8 @@ export function ConfirmationSlip({ result, onNewForm }: ConfirmationSlipProps) {
     message: string;
   } | null>(null);
 
-  const bannerClasses =
-    result.status === 'success'
-      ? 'bg-[#ecfdf5] border-[#15803d] text-[#14532d]'
-      : result.status === 'updated'
-        ? 'bg-[#eff6ff] border-[#1d4ed8] text-[#1e3a8a]'
-        : 'bg-[#fffbeb] border-[#b45309] text-[#78350f]';
-
-  const bannerText =
-    result.status === 'success'
-      ? 'Registration Successful!'
-      : result.status === 'updated'
-        ? 'Your details have been updated — your existing Registration ID remains the same.'
-        : 'Updates are closed — your existing Registration ID is shown below.';
+  const bannerClasses = 'bg-[#ecfdf5] border-[#15803d] text-[#14532d]';
+  const bannerText = 'Registration Successful!';
 
   const handleDownloadSlip = async () => {
     if (downloading) return;
@@ -39,7 +28,6 @@ export function ConfirmationSlip({ result, onNewForm }: ConfirmationSlipProps) {
         eventName: EVENT_CONFIG.eventName,
         eventDate: EVENT_CONFIG.eventDate,
         registrationId: result.registrationId || '',
-        status: result.status,
         details: result.summary,
       });
       setDownloadNotice({
@@ -64,11 +52,9 @@ export function ConfirmationSlip({ result, onNewForm }: ConfirmationSlipProps) {
     >
       <div className={`mb-5 rounded-lg border-[1.5px] px-4 py-3.5 text-center ${bannerClasses}`}>
         <div className="text-[17px] font-bold">{bannerText}</div>
-        {result.status === 'success' && (
-          <p className="mt-1.5 mb-0 text-[14.5px] font-medium leading-relaxed text-[#14532d]/90">
-            आगे की प्रक्रिया के लिए कृपया नीचे से अपनी रजिस्ट्रेशन स्लिप डाउनलोड कर लें।
-          </p>
-        )}
+        <p className="mt-1.5 mb-0 text-[14.5px] font-medium leading-relaxed text-[#14532d]/90">
+          आगे की प्रक्रिया के लिए कृपया नीचे से अपनी रजिस्ट्रेशन स्लिप डाउनलोड कर लें।
+        </p>
       </div>
 
       <div className="mb-5 rounded-xl border-[1.5px] border-[#0b4f8a]/30 bg-slate-50 px-4 py-6 text-center">

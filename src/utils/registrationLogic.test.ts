@@ -12,10 +12,10 @@ import {
   HARYANA_DISTRICTS,
   INSTITUTION_LABELS,
   ITI_NAME_OPTIONS,
+  NAME_MAX_LENGTH,
   QUALIFICATION_OPTIONS,
   SHEET_HEADERS,
   STATE_OPTIONS,
-  UPDATE_LOG_HEADERS,
   VERHOEFF_D,
   VERHOEFF_INV,
   VERHOEFF_P,
@@ -23,7 +23,6 @@ import {
   calculateAgeYears,
   computeRetryDelayMs,
   computeSubmissionFingerprint,
-  createEmptyDemoStore,
   createEmptyFormData,
   formatRegistrationId,
   generateRequestId,
@@ -31,16 +30,18 @@ import {
   getLiveFieldFeedback,
   getQualificationLabel,
   getStreamLabel,
+  hasInvalidNameChars,
   isRetryableHttpStatus,
   isValidISODate,
   isValidScriptUrl,
   mapApiResponseToSubmissionResult,
   normalizeMobile,
-  processRegistrationInStore,
   sanitizeForSheet,
+  sanitizeNameInput,
   shouldRetryApiResponse,
   toTitleCase,
   validateFormData,
+  validateNameField,
   validateVerhoeff,
 } from './registrationLogic';
 
@@ -55,8 +56,8 @@ function makeValidVerhoeffString(prefix11: string): string {
 
 const DEVANAGARI_RE = /[\u0900-\u097F]/;
 
-test('Sheet headers match exact 23-column Sheet1 and 24-column Update_Log contracts', () => {
-  assert.equal(SHEET_HEADERS.length, 23);
+test('Sheet headers match exact 21-column Sheet1 contract', () => {
+  assert.equal(SHEET_HEADERS.length, 21);
   assert.equal(SHEET_HEADERS[0], 'Serial_No');
   assert.equal(SHEET_HEADERS[1], 'Registration_ID');
   assert.equal(SHEET_HEADERS[5], 'DOB');
@@ -67,12 +68,10 @@ test('Sheet headers match exact 23-column Sheet1 and 24-column Update_Log contra
   assert.equal(SHEET_HEADERS[17], 'Institution_Name');
   assert.equal(SHEET_HEADERS[19], 'Experience_Status');
   assert.equal(SHEET_HEADERS[20], 'Experience_Years');
-  assert.equal(SHEET_HEADERS[22], 'Status');
+  assert.ok(!SHEET_HEADERS.includes('Updated_At' as never));
+  assert.ok(!SHEET_HEADERS.includes('Status' as never));
   assert.ok(!SHEET_HEADERS.includes('Sheet_Row' as never));
   assert.ok(!SHEET_HEADERS.includes('Percentage' as never));
-  assert.equal(UPDATE_LOG_HEADERS.length, 24);
-  assert.equal(UPDATE_LOG_HEADERS[0], 'Logged_At');
-  assert.deepEqual(UPDATE_LOG_HEADERS.slice(1), [...SHEET_HEADERS]);
   assert.deepEqual(EXPERIENCE_STATUS_OPTIONS, [
     { label: 'Fresher', value: 'Fresher' },
     { label: 'Experienced', value: 'Experienced' },
@@ -218,7 +217,8 @@ test('getLiveFieldFeedback gives immediate valid/error status on typing and blur
     message: 'Valid mobile number.',
   });
 
-  // Email
+  // Email (optional)
+  assert.equal(getLiveFieldFeedback('email', '', { isBlur: true }), null);
   assert.equal(getLiveFieldFeedback('email', 'amit@', { isBlur: false }), null);
   assert.deepEqual(getLiveFieldFeedback('email', 'amit@', { isBlur: true }), {
     tone: 'error',
@@ -266,7 +266,7 @@ test('validateFormData enforces English error messages and all rules', () => {
   }
   assert.ok(emptyErrors.candidateName);
   assert.ok(emptyErrors.category);
-  assert.ok(emptyErrors.email);
+  assert.equal(emptyErrors.email, undefined);
   assert.ok(emptyErrors.mobile);
   assert.equal(emptyErrors.aadhaar, undefined);
 
@@ -355,11 +355,18 @@ test('validateFormData enforces English error messages and all rules', () => {
   assert.equal(validateFormData(valid, { todayISO: '2026-12-25' }).mobile, 'Wrong mobile number.');
   valid.mobile = '9876543210';
 
+  valid.email = '';
+  assert.equal(validateFormData(valid, { todayISO: '2026-12-25' }).email, undefined);
   valid.email = 'bad..email@example.com';
   assert.equal(validateFormData(valid, { todayISO: '2026-12-25' }).email, 'Wrong email ID.');
   valid.email = 'not-an-email';
   assert.equal(validateFormData(valid, { todayISO: '2026-12-25' }).email, 'Wrong email ID.');
   valid.email = 'amit.sharma@example.com';
+  valid.passoutYear = '2027';
+  assert.equal(validateFormData(valid, { todayISO: '2026-12-25' }).passoutYear, undefined);
+  valid.passoutYear = '2028';
+  assert.ok(validateFormData(valid, { todayISO: '2026-12-25' }).passoutYear);
+  valid.passoutYear = '2024';
 
   valid.aadhaar = '12345';
   assert.equal(
@@ -378,73 +385,6 @@ test('validateFormData enforces English error messages and all rules', () => {
   assert.ok(validateFormData(valid, { todayISO: '2026-12-25' }).otherDetails);
   valid.otherDetails = 'Special Trade';
   assert.deepEqual(validateFormData(valid, { todayISO: '2026-12-25' }), {});
-});
-
-test('processRegistrationInStore mirrors Code.gs new, update with backup log, locked privacy, and honeypot', () => {
-  const form = createEmptyFormData();
-  form.candidateName = 'Sumit Verma';
-  form.fatherName = 'Suresh Verma';
-  form.dob = '2003-08-20';
-  form.gender = 'Male';
-  form.category = 'OBC';
-  form.mobile = '9812345678';
-  form.email = 'sumit.verma@example.com';
-  form.address = 'Ward 4, Hansi';
-  form.state = 'Haryana';
-  form.district = 'Hansi';
-  form.qualification = 'ITI';
-  form.streamTrade = 'Electrician';
-  form.institutionName = 'Govt. ITI Hansi';
-  form.passoutYear = '2024';
-  form.experienceStatus = 'Experienced';
-  form.experienceYears = '4 Years';
-
-  const first = processRegistrationInStore(createEmptyDemoStore(), form, {
-    now: new Date('2026-12-25T10:00:00.000Z'),
-  });
-  assert.equal(first.nextStore.records[0].data.State, 'Haryana');
-  assert.equal(first.nextStore.records[0].data.District, 'Hansi');
-  assert.equal(first.nextStore.records[0].data.Experience_Status, 'Experienced');
-  assert.equal(first.nextStore.records[0].data.Experience_Years, '4 Years');
-  assert.equal(first.result.status, 'success');
-  assert.equal(first.result.registrationId, 'R0001');
-  assert.equal(first.result.message, 'Registration Successful!');
-  assert.equal(first.result.summary?.qualificationLabel, 'ITI');
-  assert.equal(first.result.summary?.streamLabel, 'Electrician');
-  assert.equal(first.result.summary?.experienceLabel, 'Experienced (4 Years)');
-
-  const second = processRegistrationInStore(
-    first.nextStore,
-    { ...form, streamTrade: 'Fitter' },
-    { now: new Date('2026-12-25T11:00:00.000Z') },
-  );
-  assert.equal(second.result.status, 'success');
-  assert.equal(second.result.registrationId, 'R0002');
-  assert.equal(second.result.serialNo, 2);
-  assert.equal(second.nextStore.records.length, 2);
-  assert.equal(second.nextStore.records[0].data.Stream_Trade_Degree, 'Electrician');
-  assert.equal(second.nextStore.records[1].data.Stream_Trade_Degree, 'Fitter');
-  assert.equal(second.nextStore.records[0].data.Mobile_No, second.nextStore.records[1].data.Mobile_No);
-
-  const spam = processRegistrationInStore(second.nextStore, { ...form, website: 'http://spam.example' });
-  assert.equal(spam.result.status, 'error');
-
-  const nonHaryana = processRegistrationInStore(
-    createEmptyDemoStore(),
-    { ...form, state: 'Punjab', district: 'Hansi' },
-    { now: new Date('2026-12-25T13:00:00.000Z') },
-  );
-  assert.equal(nonHaryana.result.status, 'success');
-  assert.equal(nonHaryana.nextStore.records[0].data.State, 'Punjab');
-  assert.equal(nonHaryana.nextStore.records[0].data.District, '');
-
-  const customIti = processRegistrationInStore(
-    createEmptyDemoStore(),
-    { ...form, institutionName: 'Other', otherInstitutionName: 'My Local ITI' },
-    { now: new Date('2026-12-25T14:00:00.000Z') },
-  );
-  assert.equal(customIti.result.status, 'success');
-  assert.equal(customIti.nextStore.records[0].data.Institution_Name, 'My Local ITI');
 });
 
 test('English label lookups return clean English text', () => {
@@ -524,7 +464,7 @@ test('Deliverable standalone-index.html and Code.gs parse cleanly with zero dupl
   assert.ok(gs.includes('ALLOWED_STATES'));
   assert.ok(gs.includes('HARYANA_DISTRICTS'));
   assert.ok(html.includes('<label for="category">Category <span class="req">*</span></label>'));
-  assert.ok(html.includes('<label for="email">Email ID <span class="req">*</span></label>'));
+  assert.ok(html.includes('<label for="email">Email ID <span class="opt">(Optional)</span></label>'));
   assert.ok(!html.includes('VERHOEFF_INV'));
   assert.ok(!html.includes('input[type="number"]'));
   assert.ok(!gs.includes('VERHOEFF_INV'));
@@ -596,15 +536,6 @@ test('Apps Script URL validator, payload builder, and response mapper match Code
   assert.equal(successResult.registrationId, 'R0001');
   assert.equal(successResult.serialNo, 1);
   assert.equal(successResult.summary?.experienceLabel, 'Experienced (2 Years)');
-
-  const lockedResult = mapApiResponseToSubmissionResult(
-    { status: 'locked', registrationId: 'R0001', serialNo: '1' },
-    payload,
-  );
-  assert.equal(lockedResult.status, 'locked');
-  assert.equal(lockedResult.serialNo, 1);
-  assert.equal(lockedResult.summary, undefined);
-
   assert.equal('confirmUpdate' in payload, false);
 
   const errorResult = mapApiResponseToSubmissionResult(
@@ -995,6 +926,48 @@ test('Code.gs VM simulation handles 1,000+ append-only submissions, row expansio
   assert.equal(rows.length, 1002);
   (sandbox as unknown as { openRegistration: () => void }).openRegistration();
   assert.equal(post({ ...baseParam, requestId: 'after-open-0001' }).registrationId, 'R1002');
+  // 12. Code.gs strictly validates Candidate_Name and Father_Name (dots allowed, digits/symbols/repeats rejected)
+  assert.equal(post({ ...baseParam, candidateName: 'Amit123', requestId: 'bad-name-digit-01' }).status, 'error');
+  assert.equal(post({ ...baseParam, candidateName: 'Amit@Sharma', requestId: 'bad-name-sym-001' }).status, 'error');
+  assert.equal(post({ ...baseParam, fatherName: 'A..K. Singh', requestId: 'bad-name-dots-01' }).status, 'error');
+  assert.equal(post({ ...baseParam, candidateName: 'Rammmm', requestId: 'bad-name-rep-001' }).status, 'error');
+  assert.equal(post({ ...baseParam, candidateName: 'A. K. Singh', fatherName: 'R.K. Verma', requestId: 'ok-name-dots-001' }).status, 'success');
+});
+
+test('name sanitization and strict validation allow dots while blocking digits, symbols, and invalid formats', () => {
+  assert.equal(hasInvalidNameChars('Amit Sharma'), false);
+  assert.equal(hasInvalidNameChars('A. K. Singh'), false);
+  assert.equal(hasInvalidNameChars('Amit123'), true);
+  assert.equal(hasInvalidNameChars('Amit@Kumar'), true);
+  assert.equal(hasInvalidNameChars('Amit-Kumar'), true);
+
+  assert.equal(sanitizeNameInput('A1. @K2..  Singh!'), 'A. K. Singh');
+  assert.equal(sanitizeNameInput('..  Amit'), 'Amit');
+  assert.equal(sanitizeNameInput('Amit .Kumar'), 'Amit Kumar');
+  assert.equal(sanitizeNameInput('A'.repeat(80)).length, NAME_MAX_LENGTH);
+
+  for (const good of ['Amit Sharma', 'A. K. Singh', 'A.K. Singh', 'A.K.Singh', 'Deepak Hooda', 'Poornima Devi', 'Mohd. Imran', 'S P Yadav']) {
+    assert.equal(validateNameField(good, 'candidate'), null, `Expected valid name: ${good}`);
+    assert.equal(validateNameField(good, 'father'), null, `Expected valid father name: ${good}`);
+  }
+
+  for (const bad of ['', 'A', 'A.', '.Amit', 'Amit123', 'Amit@Sharma', 'Amit-Kumar', 'Amit_Kumar', 'A..K. Singh', 'Amit .Kumar', 'AAA', 'Rammmm', 'अमित कुमार', 'A'.repeat(61)]) {
+    assert.ok(validateNameField(bad, 'candidate'), `Expected invalid name: ${bad}`);
+    assert.ok(validateNameField(bad, 'father'), `Expected invalid father name: ${bad}`);
+  }
+
+  // Live feedback waits on 1 valid letter while typing, flags on blur, and flags bad chars immediately
+  assert.equal(getLiveFieldFeedback('candidateName', 'A', { isBlur: false }), null);
+  assert.equal(getLiveFieldFeedback('candidateName', 'A', { isBlur: true })?.tone, 'error');
+  assert.equal(getLiveFieldFeedback('candidateName', 'A. K. Singh', { isBlur: false })?.tone, 'valid');
+  assert.equal(getLiveFieldFeedback('candidateName', 'Amit1', { isBlur: false })?.tone, 'error');
+  assert.equal(getLiveFieldFeedback('fatherName', 'A..K.', { isBlur: false })?.tone, 'error');
+
+  // standalone-index.html resets name touchedFields cleanly on Fill New Form
+  const standaloneHtml = fs.readFileSync('src/deliverables/standalone-index.html', 'utf8');
+  assert.ok(standaloneHtml.includes('touchedFields.candidateName = false; touchedFields.fatherName = false;'));
+  assert.ok(!standaloneHtml.includes('status-updated'));
+  assert.ok(!standaloneHtml.includes('lastSlipStatus'));
 });
 
 test('buildSlipFilename and buildSlipDetailRows format downloaded slip details cleanly', () => {

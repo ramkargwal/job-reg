@@ -17,7 +17,6 @@ export interface SlipImageOptions {
   eventName: string;
   eventDate: string;
   registrationId: string;
-  status?: 'success' | 'updated' | 'locked' | 'closed' | 'error';
   details?: SlipCandidateDetails;
 }
 
@@ -245,26 +244,16 @@ export function renderSlipToCanvas(options: SlipImageOptions): HTMLCanvasElement
   // Success banner
   const bannerY = cardY + headerH + 36;
   const bannerH = 74;
-  const isSuccess = !options.status || options.status === 'success';
-  const bannerBg = isSuccess ? '#ecfdf5' : options.status === 'updated' ? '#eff6ff' : '#fffbeb';
-  const bannerBorder = isSuccess ? '#15803d' : options.status === 'updated' ? '#1d4ed8' : '#b45309';
-  const bannerTextColor = isSuccess ? '#14532d' : options.status === 'updated' ? '#1e3a8a' : '#78350f';
-  const bannerLabel = isSuccess
-    ? 'Registration Successful!'
-    : options.status === 'updated'
-      ? 'Registration Updated!'
-      : 'Existing Registration ID';
-
   drawRoundedRect(ctx, innerX, bannerY, innerW, bannerH, 14);
-  ctx.fillStyle = bannerBg;
+  ctx.fillStyle = '#ecfdf5';
   ctx.fill();
-  ctx.strokeStyle = bannerBorder;
+  ctx.strokeStyle = '#15803d';
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  ctx.fillStyle = bannerTextColor;
+  ctx.fillStyle = '#14532d';
   ctx.font = `700 26px ${fontFamily}`;
-  ctx.fillText(bannerLabel, width / 2, bannerY + bannerH / 2 + 1);
+  ctx.fillText('Registration Successful!', width / 2, bannerY + bannerH / 2 + 1);
 
   // Registration ID box
   const idBoxY = bannerY + bannerH + 24;
