@@ -24,6 +24,7 @@ import {
   RegistrationFormData,
   STATE_OPTIONS,
   getTodayISODate,
+  normalizeMobile,
 } from '../utils/registrationLogic';
 
 interface RegistrationFormProps {
@@ -305,12 +306,12 @@ export function RegistrationForm({
               name="mobile"
               type="tel"
               inputMode="numeric"
-              maxLength={10}
+              maxLength={20}
               autoComplete="tel"
               placeholder="10-digit mobile number"
               value={formData.mobile}
               aria-invalid={Boolean(errors.mobile)}
-              onChange={(e) => onFieldChange('mobile', e.target.value.replace(/\D/g, '').slice(0, 10))}
+              onChange={(e) => onFieldChange('mobile', normalizeMobile(e.target.value).slice(0, 12))}
               onBlur={(e) => onFieldBlur('mobile', e.currentTarget.value)}
               className={`${INPUT_CLASS_BASE} ${inputBorderClass('mobile')}`}
             />

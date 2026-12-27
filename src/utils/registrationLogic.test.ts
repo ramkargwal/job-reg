@@ -258,8 +258,25 @@ test('getLiveFieldFeedback gives immediate valid/error status on typing and blur
 });
 
 test('normalizeMobile and sanitizeForSheet behave accurately', () => {
+  assert.equal(normalizeMobile('+919876543210'), '9876543210');
+  assert.equal(normalizeMobile('+91 98765 43210'), '9876543210');
   assert.equal(normalizeMobile('+91 98765-43210'), '9876543210');
   assert.equal(normalizeMobile('09876543210'), '9876543210');
+  assert.equal(normalizeMobile('9198765432'), '9198765432');
+  assert.equal(normalizeMobile('98765432101').slice(0, 12), '98765432101');
+
+  // Typing "+91" followed by 10 digits one key at a time
+  let typed = '';
+  for (const ch of '+919876543210') {
+    typed = normalizeMobile(typed + ch).slice(0, 12);
+  }
+  assert.equal(typed, '9876543210');
+
+  // RegistrationForm mobile input uses maxLength={20} and normalizeMobile().slice(0, 12)
+  const formSrc = fs.readFileSync('src/components/RegistrationForm.tsx', 'utf8');
+  assert.ok(formSrc.includes('maxLength={20}'));
+  assert.ok(formSrc.includes("onFieldChange('mobile', normalizeMobile(e.target.value).slice(0, 12))"));
+
   assert.equal(sanitizeForSheet('=SUM(A1:A2)'), "'=SUM(A1:A2)");
   assert.equal(sanitizeForSheet('Amit Sharma'), 'Amit Sharma');
 });
@@ -358,6 +375,10 @@ test('validateFormData enforces English error messages and all rules', () => {
   assert.equal(validateFormData(valid, { todayISO: '2026-12-25' }).mobile, 'Wrong mobile number.');
   valid.mobile = '1234567890';
   assert.equal(validateFormData(valid, { todayISO: '2026-12-25' }).mobile, 'Wrong mobile number.');
+  valid.mobile = '98765432101';
+  assert.equal(validateFormData(valid, { todayISO: '2026-12-25' }).mobile, 'Wrong mobile number.');
+  valid.mobile = '9198765432';
+  assert.equal(validateFormData(valid, { todayISO: '2026-12-25' }).mobile, undefined);
   valid.mobile = '9876543210';
 
   valid.email = '';
