@@ -7,8 +7,6 @@ export interface OptionItem {
 
 export type QualificationKey = '10th' | '12th' | 'ITI' | 'Diploma' | 'Graduation';
 
-export const REG_PREFIX = EVENT_CONFIG.regPrefix;
-
 // Controlled from event/eventConfig.ts (AADHAAR_REQUIRED)
 export const AADHAAR_REQUIRED = EVENT_CONFIG.aadhaarRequired;
 
@@ -283,8 +281,6 @@ export const VERHOEFF_P: number[][] = [
   [2, 7, 9, 3, 8, 0, 6, 4, 1, 5],
   [7, 0, 4, 6, 9, 1, 3, 2, 5, 8],
 ];
-
-export const VERHOEFF_INV: number[] = [0, 4, 3, 2, 1, 5, 6, 7, 8, 9];
 
 export const MIN_AGE_YEARS = 14;
 export const NAME_MIN_LENGTH = 2;
@@ -700,35 +696,11 @@ export function getStreamLabel(qualification: string, streamValue: string): stri
   return found ? found.label : '';
 }
 
-export function getGenderLabel(value: string): string {
-  const found = GENDER_OPTIONS.find((item) => item.value === value);
-  return found ? found.label : '';
-}
-
-export function formatDisplayDateTime(value: string | Date): string {
-  const date = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(date.getTime())) return String(value);
-  return new Intl.DateTimeFormat('en-IN', {
-    day: '2-digit',
-    month: 'long',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: true,
-  }).format(date);
-}
-
-export function formatRegistrationId(counter: number): string {
-  const padded = counter < 10000 ? String(counter).padStart(4, '0') : String(counter);
-  return `${REG_PREFIX}${padded}`;
-}
-
 export interface SubmissionResult {
   status: 'success' | 'closed' | 'error';
   registrationId?: string;
   serialNo?: number;
   message: string;
-  timestamp?: string;
   busy?: boolean;
   deduplicated?: boolean;
   summary?: {
@@ -738,11 +710,9 @@ export interface SubmissionResult {
     streamLabel: string;
     otherDetails: string;
     experienceLabel: string;
-    timestampLabel: string;
   };
 }
 
-export const DEFAULT_SCRIPT_URL = EVENT_CONFIG.scriptUrl;
 export const REQUEST_TIMEOUT_MS = 25000;
 export const STATUS_CHECK_TIMEOUT_MS = 8000;
 export const MAX_SUBMIT_RETRIES = 3;
@@ -845,7 +815,6 @@ export function mapApiResponseToSubmissionResult(
 
   if (api.status === 'success') {
     const parsedSerial = Number(api.serialNo);
-    const timestamp = api.submittedAt || new Date().toISOString();
     const experienceLabel =
       payload.experienceStatus === 'Experienced'
         ? `Experienced (${payload.experienceYears})`
@@ -855,7 +824,6 @@ export function mapApiResponseToSubmissionResult(
       status: 'success',
       registrationId: String(api.registrationId || ''),
       serialNo: Number.isFinite(parsedSerial) ? parsedSerial : undefined,
-      timestamp,
       deduplicated: Boolean(api.deduplicated),
       message: api.message || 'Registration Successful!',
       summary: {
@@ -865,7 +833,6 @@ export function mapApiResponseToSubmissionResult(
         streamLabel: getStreamLabel(payload.qualification, payload.streamTrade),
         otherDetails: payload.streamTrade === 'Other' ? payload.otherDetails : '',
         experienceLabel,
-        timestampLabel: formatDisplayDateTime(timestamp),
       },
     };
   }

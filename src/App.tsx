@@ -498,7 +498,6 @@ export default function App() {
           <RegistrationForm
             formData={formData}
             errors={errors}
-            touched={touched}
             submitting={submitting}
             submitLabel={submitLabel}
             bannerError={bannerError}

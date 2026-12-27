@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import {
   AADHAAR_REQUIRED,
   CATEGORY_OPTIONS,
@@ -19,15 +19,12 @@ import {
   QualificationKey,
   RegistrationFormData,
   STATE_OPTIONS,
-  getLiveFieldFeedback,
   getTodayISODate,
-  LiveValidatedFieldKey,
 } from '../utils/registrationLogic';
 
 interface RegistrationFormProps {
   formData: RegistrationFormData;
   errors: FormErrors;
-  touched: Partial<Record<FormFieldKey, boolean>>;
   submitting: boolean;
   submitLabel?: string;
   bannerError: string;
@@ -48,7 +45,6 @@ const INPUT_CLASS_BASE =
 export function RegistrationForm({
   formData,
   errors,
-  touched,
   submitting,
   submitLabel,
   bannerError,
@@ -92,32 +88,17 @@ export function RegistrationForm({
     }
   };
 
-  const todayISO = getTodayISODate();
-
-  const getFieldFeedback = (field: LiveValidatedFieldKey) =>
-    getLiveFieldFeedback(field, formData[field], { todayISO, isBlur: Boolean(touched[field]) });
+  const todayISO = useMemo(() => getTodayISODate(), []);
 
   const inputBorderClass = (field: FormFieldKey) =>
     errors[field] ? 'border-[#b91c1c] bg-[#fef2f2]' : 'border-[#cbd5e1]';
 
-  const renderLiveFeedback = (field: LiveValidatedFieldKey) => {
-    if (errors[field]) {
-      return (
-        <p role="alert" className="m-0 text-[13.5px] font-medium text-[#b91c1c]">
-          {errors[field]}
-        </p>
-      );
-    }
-    const fb = getFieldFeedback(field);
-    if (fb?.tone === 'error') {
-      return (
-        <p role="alert" className="m-0 text-[13.5px] font-medium text-[#b91c1c]">
-          {fb.message}
-        </p>
-      );
-    }
-    return null;
-  };
+  const renderFieldError = (field: FormFieldKey) =>
+    errors[field] ? (
+      <p role="alert" className="m-0 text-[13.5px] font-medium text-[#b91c1c]">
+        {errors[field]}
+      </p>
+    ) : null;
 
   return (
     <form
@@ -167,7 +148,7 @@ export function RegistrationForm({
               onBlur={(e) => onFieldBlur('candidateName', e.currentTarget.value)}
               className={`${INPUT_CLASS_BASE} ${inputBorderClass('candidateName')}`}
             />
-            {renderLiveFeedback('candidateName')}
+            {renderFieldError('candidateName')}
           </div>
 
           <div className="flex flex-col gap-1.5">
@@ -186,7 +167,7 @@ export function RegistrationForm({
               onBlur={(e) => onFieldBlur('fatherName', e.currentTarget.value)}
               className={`${INPUT_CLASS_BASE} ${inputBorderClass('fatherName')}`}
             />
-            {renderLiveFeedback('fatherName')}
+            {renderFieldError('fatherName')}
           </div>
 
           <div className="flex flex-col gap-1.5">
@@ -204,7 +185,7 @@ export function RegistrationForm({
               onBlur={(e) => onFieldBlur('dob', e.currentTarget.value)}
               className={`${INPUT_CLASS_BASE} ${inputBorderClass('dob')}`}
             />
-            {renderLiveFeedback('dob')}
+            {renderFieldError('dob')}
           </div>
 
           <div className="flex flex-col gap-1.5">
@@ -294,7 +275,7 @@ export function RegistrationForm({
               onBlur={(e) => onFieldBlur('aadhaar', e.currentTarget.value)}
               className={`${INPUT_CLASS_BASE} ${inputBorderClass('aadhaar')}`}
             />
-            {renderLiveFeedback('aadhaar')}
+            {renderFieldError('aadhaar')}
           </div>
         </div>
       </section>
@@ -329,7 +310,7 @@ export function RegistrationForm({
               onBlur={(e) => onFieldBlur('mobile', e.currentTarget.value)}
               className={`${INPUT_CLASS_BASE} ${inputBorderClass('mobile')}`}
             />
-            {renderLiveFeedback('mobile')}
+            {renderFieldError('mobile')}
           </div>
 
           <div className="flex flex-col gap-1.5">
@@ -349,7 +330,7 @@ export function RegistrationForm({
               onBlur={(e) => onFieldBlur('email', e.currentTarget.value)}
               className={`${INPUT_CLASS_BASE} ${inputBorderClass('email')}`}
             />
-            {renderLiveFeedback('email')}
+            {renderFieldError('email')}
           </div>
 
           <div className="flex flex-col gap-1.5 sm:col-span-2">

@@ -5,7 +5,6 @@ import vm from 'node:vm';
 import { EVENT_CONFIG, formatEventDocumentTitle, isLongEventTitle } from '../../event/eventConfig';
 import { buildSlipDetailRows, buildSlipFilename, formatSlipQualification } from './slipImage';
 import {
-  DEFAULT_SCRIPT_URL,
   EXPERIENCE_STATUS_OPTIONS,
   EXPERIENCE_YEARS_OPTIONS,
   GENDER_OPTIONS,
@@ -17,16 +16,13 @@ import {
   SHEET_HEADERS,
   STATE_OPTIONS,
   VERHOEFF_D,
-  VERHOEFF_INV,
   VERHOEFF_P,
   buildSubmissionPayload,
   calculateAgeYears,
   computeRetryDelayMs,
   computeSubmissionFingerprint,
   createEmptyFormData,
-  formatRegistrationId,
   generateRequestId,
-  getGenderLabel,
   getLiveFieldFeedback,
   getQualificationLabel,
   getStreamLabel,
@@ -44,6 +40,8 @@ import {
   validateNameField,
   validateVerhoeff,
 } from './registrationLogic';
+
+const VERHOEFF_INV = [0, 4, 3, 2, 1, 5, 6, 7, 8, 9];
 
 function makeValidVerhoeffString(prefix11: string): string {
   let c = 0;
@@ -388,7 +386,6 @@ test('validateFormData enforces English error messages and all rules', () => {
 });
 
 test('English label lookups return clean English text', () => {
-  assert.equal(getGenderLabel('Male'), 'Male');
   assert.equal(getQualificationLabel('ITI'), 'ITI');
   assert.equal(getStreamLabel('ITI', 'Welder'), 'Welder');
   assert.equal(getStreamLabel('Graduation', 'B.Tech / B.E.'), 'B.Tech / B.E.');
@@ -478,7 +475,7 @@ test('Deliverable standalone-index.html and Code.gs parse cleanly with zero dupl
 });
 
 test('Apps Script URL validator, payload builder, and response mapper match Code.gs contract', () => {
-  assert.equal(isValidScriptUrl(DEFAULT_SCRIPT_URL), true);
+  assert.equal(isValidScriptUrl(EVENT_CONFIG.scriptUrl), true);
   assert.equal(isValidScriptUrl('PASTE_YOUR_GOOGLE_APPS_SCRIPT_EXEC_URL_HERE'), false);
   assert.equal(isValidScriptUrl('https://example.com/exec'), false);
 
@@ -573,13 +570,7 @@ test('EVENT_CONFIG supports switching events cleanly with title sizing and docum
   assert.equal(closedMapped.message, 'Event ended.');
 });
 
-test('Retry, backoff, idempotency fingerprint, and 5-digit ID helpers behave accurately', () => {
-  // ID formatting never wraps past 9999
-  assert.equal(formatRegistrationId(1), 'R0001');
-  assert.equal(formatRegistrationId(9999), 'R9999');
-  assert.equal(formatRegistrationId(10000), 'R10000');
-  assert.equal(formatRegistrationId(12345), 'R12345');
-
+test('Retry, backoff, and idempotency fingerprint helpers behave accurately', () => {
   // Unique request IDs match Code.gs sanitizer constraints
   const idA = generateRequestId();
   const idB = generateRequestId();
