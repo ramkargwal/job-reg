@@ -8,10 +8,10 @@
 
 | फ़ाइल का नाम | उपयोग |
 | --- | --- |
-| `src/eventConfig.ts` | **मुख्य Control File** — Institute का नाम, Event का नाम, Date, Aadhaar requirement, Registration Open/Close status और Google Sheet का `/exec` URL यहीं से बदलते हैं। |
-| `src/deliverables/Code.gs` | **Google Sheets Backend Script** — डेटा Save करने, Registration ID (`R0001`, `R0002`...) बनाने और Form को तुरंत बंद/चालू (`closeRegistration` / `openRegistration`) करने का कोड। |
-| `src/deliverables/standalone-index.html` | **Standalone HTML Version** — अगर आप बिना GitHub/React के एक single HTML फ़ाइल चला रहे हैं, तो केवल इसी में `EVENT_CONFIG` बदलें। |
-| `index.html` | **Link Preview / Meta Tags** — WhatsApp या Facebook पर लिंक शेयर करने पर जो Title/Description दिखता है, वह यहाँ से बदलता है। |
+| `src/eventConfig.ts` | **मुख्य Control File (सिर्फ़ यहीं बदलना है)** — Institute का नाम, Event का नाम, Date, Aadhaar requirement, Registration Open/Close status और Google Sheet का `/exec` URL यहीं से बदलते हैं। |
+| `src/deliverables/Code.gs` | **Google Sheets Backend Script** — डेटा Save करने, पहले सबमिट पर शीट को अपने-आप सेटअप (`setupSheet()`) करने, Registration ID (`R0001`, `R0002`...) बनाने और Form को तुरंत बंद/चालू (`closeRegistration` / `openRegistration`) करने का कोड। |
+| `src/deliverables/standalone-index.html` | **वैकल्पिक Backup HTML फ़ाइल** — यदि आप GitHub/React के बजाय केवल इस एक HTML फ़ाइल को अलग से होस्ट कर रहे हैं, तभी इसे बदलें; वरना इसे छूने की ज़रूरत नहीं। |
+| `index.html` | **Link Preview / Meta Tags (वैकल्पिक)** — WhatsApp या Facebook पर लिंक शेयर करने पर दिखने वाला Title/Description यहाँ से बदलता है। |
 
 > **वर्तमान (Active) Live URL संदर्भ:**  
 > `https://script.google.com/macros/s/AKfycbwVepcF9W7LYt0ix7MJKw8mcbTUxJrXXnlGif4mLR-g40UNPPu9epsfRD1aDJsShILX/exec`
@@ -77,25 +77,20 @@ export const EVENT_CONFIG: EventConfig = {
 
 - **लंबे नाम की सुविधा:** अगर `eventName` 26 characters से लंबा है (जैसे `Pradhan Mantri National Apprenticeship Mela`), तो Header का फ़ॉन्ट साइज़ अपने-आप छोटा होकर सुंदर सेट हो जाता है।
 
-### (B) `src/deliverables/Code.gs` (Google Sheet Script में)
+### (B) `src/deliverables/Code.gs` (वैकल्पिक — सिर्फ़ `/exec` चेक मैसेज के लिए)
 
-ऊपर की ये लाइनें अपडेट करें:
+`EVENT_NAME` और `EVENT_DATE` केवल तब दिखते हैं जब आप सीधे `/exec` URL को ब्राउज़र में खोलते हैं (`"... Registration API is active."`)। अगर `src/eventConfig.ts` और `Code.gs` में इनकी स्पेलिंग थोड़ी अलग भी हो जाए, तो फ़ॉर्म सबमिट, रजिस्ट्रेशन आईडी या स्लिप डाउनलोड पर **कोई असर नहीं पड़ता**। फिर भी साफ़ रिकॉर्ड के लिए चाहें तो बदल सकते हैं:
 
 ```javascript
 const EVENT_NAME = "Mega Job Fair";
 const EVENT_DATE = "28 December 2026";
-const SHEET_NAME = "Sheet1";
-const REG_PREFIX = "R";
-const AADHAAR_REQUIRED = false;
-const REGISTRATION_OPEN = true;
-const REGISTRATION_CLOSED_MESSAGE = "Online registration for this event is now closed. Please check back for upcoming events.";
 ```
 
-बदलाव के बाद **Save → Deploy → Manage deployments → Edit → New version → Deploy** ज़रूर करें।
+*(केवल तभी **Save → Deploy → Manage deployments → Edit → New version → Deploy** करें जब आपने `Code.gs` का कोड या `AADHAAR_REQUIRED` / `REGISTRATION_CLOSED_MESSAGE` बदला हो।)*
 
-### (C) `src/deliverables/standalone-index.html` (केवल तभी, जब Standalone फ़ाइल उपयोग कर रहे हों)
+### (C) `src/deliverables/standalone-index.html` (केवल तभी, जब Standalone फ़ाइल होस्ट कर रहे हों)
 
-इस फ़ाइल के `<script>` हिस्से में मौजूद `EVENT_CONFIG` ऑब्जेक्ट में भी यही नाम, Date, URL और settings अपडेट करें।
+अगर आप GitHub Pages पर React ऐप ही इस्तेमाल कर रहे हैं, तो इसे हर बार बदलने की ज़रूरत नहीं है। केवल अलग से `standalone-index.html` चलाने पर ही इसके `EVENT_CONFIG` को अपडेट करें।
 
 ### (D) `index.html` (Link Share Preview के लिए — वैकल्पिक लेकिन अच्छा है)
 
@@ -107,60 +102,29 @@ const REGISTRATION_CLOSED_MESSAGE = "Online registration for this event is now c
 
 ---
 
-## 4. नए Job Fair / Event के लिए Complete Step-by-Step Guide
+## 4. नए Job Fair / Event के लिए आसान 3-Step Guide (अलग Google Sheet)
 
-जब कोई **नया Event** आए और आप उसका डेटा एक **नई Google Sheet** में लेना चाहते हों और Registration ID भी फिर से **`R0001`** से शुरू करना चाहते हों, तो क्रम से ये स्टेप करें:
+जब कोई **नया Event** आए और आप उसका डेटा एक **नई Google Sheet** में लेना चाहते हों (Registration ID अपने-आप **`R0001`** से शुरू होगा), तो सिर्फ़ ये **3 स्टेप** करें:
 
-### Step 1: नई Google Sheet बनाएं
-1. Google Drive / Google Sheets में जाएं और एक **Blank Spreadsheet** बनाएं।
-2. उसे स्पष्ट नाम दें, जैसे: `ITI Hansi - Apprenticeship Mela - Jan 2027`।  
-   *(इससे पुराने Event का डेटा सुरक्षित बना रहता है।)*
+### Step 1: नई Google Sheet बनाएं, `Code.gs` पेस्ट करें और Deploy करें
+1. Google Sheets में एक **Blank Spreadsheet** बनाएं और उसे नया नाम दें (जैसे: `ITI Hansi - Apprenticeship Mela - Jan 2027`)। *(नीचे वाली टैब का नाम `Sheet1` ही रहने दें।)*
+2. **Extensions → Apps Script** खोलें, पुराना कोड हटाकर **`src/deliverables/Code.gs`** का पूरा कोड पेस्ट करें और **Save** (`Ctrl+S`) करें। *(चाहें तो सबसे ऊपर `EVENT_NAME` और `EVENT_DATE` भी बदल सकते हैं।)*
+3. **`setupSheet()` अलग से Run करने की ज़रूरत नहीं है** — पहला फ़ॉर्म सबमिट होते ही `Code.gs` अपने-आप **23 हेडिंग, 3,000 rows और `@` plain-text फ़ॉर्मेट** बना देगा।
+4. ऊपर **Deploy → New deployment → Web app** चुनें, **Execute as:** **`Me`** और **Who has access:** **`Anyone`** रखकर **Deploy** करें *(पहली बार Permission माँगे तो Allow करें)* और मिला हुआ **`.../exec`** URL कॉपी कर लें।
 
-### Step 2: नया Apps Script सेटअप करें
-1. नई Sheet में **Extensions → Apps Script** खोलें।
-2. पहले से लिखा थोड़ा-सा कोड (`function myFunction()...`) हटा दें।
-3. इस रिपॉजिटरी की **`src/deliverables/Code.gs`** फ़ाइल का पूरा कोड कॉपी करके पेस्ट करें।
-4. सबसे ऊपर दी गई `EVENT_NAME`, `EVENT_DATE`, `REG_PREFIX`, `AADHAAR_REQUIRED` और `REGISTRATION_CLOSED_MESSAGE` की values नए Event के हिसाब से बदलें।
-5. **Save** (`Ctrl+S`) पर क्लिक करें।
-6. ऊपर Function dropdown से **`setupSheet`** चुनें और **Run** दबाएं।
-7. पहली बार Google permission मांगेगा → **Review permissions → अपना Gmail चुनें → Advanced → Go to ... (unsafe) → Allow** करें।
-8. वापस Google Sheet में देखें — `Row 1` में नीले रंग की 23 column headings (`Serial_No`, `Registration_ID`, ..., `Status`) बन गई होंगी।
-
-### Step 3: Web App Deploy करें और नया `/exec` URL लें
-1. Apps Script में दाईं ओर ऊपर **Deploy → New deployment** पर क्लिक करें।
-2. **Select type** के पास gear icon पर क्लिक करके **Web app** चुनें।
-3. ये settings भरें:
-   - **Description:** नए Event का नाम (जैसे `Apprenticeship Mela Jan 2027`)
-   - **Execute as:** **`Me`** (आपका Google account)
-   - **Who has access:** **`Anyone`** *(बहुत ज़रूरी!)*
-4. **Deploy** दबाएं।
-5. जो **Web app URL** मिले (जो **`/exec`** पर खत्म होता है), उसे **Copy** कर लें।
-
-### Step 4: Portal की फ़ाइलें अपडेट करें
-1. **`src/eventConfig.ts`** खोलें और बदलें:
-   - `instituteName` (यदि बदलना हो)
+### Step 2: केवल `src/eventConfig.ts` अपडेट करें
+1. **`src/eventConfig.ts`** खोलें और सिर्फ़ ये 3 चीज़ें नए Event के हिसाब से बदलें:
    - `eventName` (नया नाम)
    - `eventDate` (नई तारीख)
-   - `regPrefix` (`'R'` या जैसा `Code.gs` में रखा हो)
-   - `scriptUrl` (Step 3 से कॉपी किया गया नया `/exec` URL)
-   - `aadhaarRequired` (`false` या `true`)
-   - `registrationOpen` (`true`)
-2. **`index.html`** में `<title>` और `<meta>` tags अपडेट करें (ताकि WhatsApp preview सही दिखे)।
-3. यदि **`src/deliverables/standalone-index.html`** अलग से होस्ट कर रहे हैं, तो उसमें भी `EVENT_CONFIG` अपडेट करें।
+   - `scriptUrl` (Step 1 से कॉपी किया गया नया `/exec` URL)
+2. `registrationOpen: true` रहने दें। *(यदि अलग से `standalone-index.html` या WhatsApp link preview के लिए `index.html` अपडेट करना हो तभी उन्हें बदलें।)*
 
-### Step 5: GitHub पर Publish करें
-1. अपने बदलाव `main` branch में **Commit & Push** करें।
-2. GitHub Actions अपने-आप साइट build करके GitHub Pages पर live कर देगा (लगभग 1–2 मिनट लगेंगे)।
-3. GitHub के **Actions** tab में हरा टिक (✓) दिखते ही वेबसाइट तैयार है।
-
-### Step 6: Live होने से पहले Final Test Checklist
-- [ ] वेबसाइट खोलें और `Ctrl+Shift+R` (Hard Refresh) करके नया नाम और Date जांचें।
-- [ ] मोबाइल (छोटी स्क्रीन) पर Header और फ़ॉर्म की alignment देख लें।
-- [ ] एक **Test Registration** भरकर Submit करें।
-- [ ] Confirm करें कि Confirmation Slip पर केवल **`R0001`** दिखा और वही row नई Google Sheet में आ गई है।
-- [ ] Google Sheet से वह **Test Row** (Row 2) delete करें।
-- [ ] Apps Script में **`resetRegistrationCounter`** चलाएं ताकि पहले असली उम्मीदवार को **`R0001`** मिले।
-- [ ] एक बार **`closeRegistration`** चलाकर देखें कि बंद हो रहा है, फिर **`openRegistration`** चलाकर फ़ॉर्म दोबारा चालू छोड़ दें।
+### Step 3: GitHub पर Publish करें और 1 टेस्ट एंट्री करें
+1. बदलाव **`main`** branch में **Commit & Push** करें (1–2 मिनट में GitHub Pages पर लाइव हो जाएगा)।
+2. लाइव साइट खोलकर `Ctrl+Shift+R` करें और **1 Test Registration** भरकर Submit करें:
+   - इसी पहले सबमिट से नई Google Sheet में अपने-आप **23 हेडिंग + 3,000 rows + `@` फ़ॉर्मेट** तैयार हो जाएंगे।
+   - डाउनलोड हुई PNG स्लिप में नया नाम/तारीख व कैंडिडेट की डिटेल और Sheet में नई row जाँच लें।
+3. टेस्ट row (Row 2) delete कर दें। *(अगर पहला असली नंबर **`R0001`** ही रखना हो, तो Apps Script में **`resetRegistrationCounter`** एक बार Run कर दें — वरना `R0002` से आगे चलना भी सुरक्षित है।)*
 
 ---
 
@@ -222,5 +186,5 @@ const REGISTRATION_CLOSED_MESSAGE = "Online registration for this event is now c
 
 - **तुरंत बंद करें:** Apps Script → `closeRegistration` → **Run**
 - **तुरंत चालू करें:** Apps Script → `openRegistration` → **Run**
-- **सिर्फ़ नाम/Date बदलें:** `src/eventConfig.ts` + `Code.gs` (+ `index.html` / `standalone-index.html`) अपडेट करें
-- **नया Event शुरू करें:** नई Google Sheet → नया `Code.gs` → `setupSheet` → Web App Deploy (`Me` + `Anyone`) → नया `/exec` URL `src/eventConfig.ts` में डालें → GitHub push → 1 Test Entry → Delete Test Row → `resetRegistrationCounter`
+- **सिर्फ़ नाम/Date बदलें:** केवल **`src/eventConfig.ts`** अपडेट करें (`Code.gs` के `EVENT_NAME`/`EVENT_DATE` वैकल्पिक हैं)
+- **नया Event शुरू करें (3 Step):** नई Google Sheet → `Code.gs` पेस्ट + Deploy (`Me` + `Anyone`) → **`src/eventConfig.ts`** में `eventName`, `eventDate`, नया `/exec` URL डालकर GitHub push → 1 Test Entry (`setupSheet` अपने-आप चल जाएगा!)

@@ -1,6 +1,7 @@
 // =====================================================================
-// EVENT CONFIGURATION — Update these lines for a new event
-// =====================================================================
+// EVENT CONFIGURATION
+// EVENT_NAME and EVENT_DATE are only used in the GET /exec status greeting;
+// they are NOT matched against the frontend, so a small difference never breaks submissions.
 const EVENT_NAME = "Mega Job Fair";
 const EVENT_DATE = "28 December 2026";
 const SHEET_NAME = "Sheet1";
@@ -123,7 +124,8 @@ function applyPlainTextFormats(sheet, startRow, numRows) {
   sheet.getRange(startRow, 10, numRows, 1).setNumberFormat("@"); // J: Mobile_No
 }
 
-// Run once to initialize headers, pre-create 3,000 rows, and set plain-text columns.
+// Optional manual helper — doPost() automatically calls setupSheet() on the
+// very first submission to a blank sheet (creates headers, 3,000 rows, and plain-text columns).
 // Never resets the LAST_REG_NO counter in PropertiesService.
 function setupSheet() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
