@@ -1,8 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { ConfirmationSlip } from './components/ConfirmationSlip';
+import { DuplicateRegistrationModal } from './components/DuplicateRegistrationModal';
 import { RegistrationClosed } from './components/RegistrationClosed';
 import { RegistrationForm } from './components/RegistrationForm';
 import { EVENT_CONFIG, formatEventDocumentTitle, isLongEventTitle } from '../event/eventConfig';
+import {
+  SavedRegistrationRecord,
+  findLocalDuplicateRegistration,
+  saveRegistrationToLocalStorage,
+} from './utils/duplicateRegistration';
 import {
   ADDRESS_MAX_LENGTH,
   AppsScriptApiResponse,
@@ -171,6 +177,7 @@ export default function App() {
   const [submitting, setSubmitting] = useState(false);
   const [submitLabel, setSubmitLabel] = useState('कृपया प्रतीक्षा करें...');
   const [slipResult, setSlipResult] = useState<SubmissionResult | null>(null);
+  const [duplicateMatch, setDuplicateMatch] = useState<SavedRegistrationRecord | null>(null);
   const [isOpen, setIsOpen] = useState<boolean>(EVENT_CONFIG.registrationOpen);
   const [closedMessage, setClosedMessage] = useState<string>(EVENT_CONFIG.registrationClosedMessage);
   const submittingRef = useRef(false);
@@ -368,39 +375,14 @@ export default function App() {
     setBannerError('');
   };
 
-  const handleSubmit = async (focusField: (field: FormFieldKey) => void) => {
-    // Synchronous guard prevents rapid double-taps before React disables the button.
-    if (submittingRef.current) return;
-
-    if (!isValidScriptUrl(SCRIPT_URL)) {
-      setBannerError(
-        'Warning: This form is not connected to the server yet. Please ask the administrator to configure SCRIPT_URL.',
-      );
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      return;
-    }
-
-    const validationErrors = validateFormData(formData);
-    const firstInvalid = FIELD_ORDER.find((key) => validationErrors[key]);
-    if (firstInvalid) {
-      setErrors(validationErrors);
-      setTouched({
-        candidateName: true,
-        fatherName: true,
-        dob: true,
-        aadhaar: true,
-        mobile: true,
-        email: true,
-      });
-      focusField(firstInvalid);
-      return;
-    }
-
-    const payload = buildSubmissionPayload(formData);
+  const submitRegistration = async (
+    payload: Record<string, string>,
+    options: { forceNew?: boolean } = {},
+  ) => {
     const fingerprint = computeSubmissionFingerprint(payload);
     const currentPending = pendingRequestRef.current;
     const requestId =
-      currentPending && currentPending.fingerprint === fingerprint
+      !options.forceNew && currentPending && currentPending.fingerprint === fingerprint
         ? currentPending.requestId
         : generateRequestId();
     const pendingRecord = { fingerprint, requestId };
@@ -448,6 +430,16 @@ export default function App() {
 
       pendingRequestRef.current = null;
       clearPendingRequestStorage();
+      if (result.registrationId) {
+        saveRegistrationToLocalStorage({
+          eventName: EVENT_CONFIG.eventName,
+          eventDate: EVENT_CONFIG.eventDate,
+          candidateName: payload.candidateName,
+          mobile: payload.mobile,
+          registrationId: result.registrationId,
+          summary: result.summary,
+        });
+      }
       setSlipResult(result);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch {
@@ -462,6 +454,60 @@ export default function App() {
     }
   };
 
+  const handleSubmit = async (focusField: (field: FormFieldKey) => void) => {
+    // Synchronous guard prevents rapid double-taps before React disables the button.
+    if (submittingRef.current) return;
+
+    if (!isValidScriptUrl(SCRIPT_URL)) {
+      setBannerError(
+        'Warning: This form is not connected to the server yet. Please ask the administrator to configure SCRIPT_URL.',
+      );
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    const validationErrors = validateFormData(formData);
+    const firstInvalid = FIELD_ORDER.find((key) => validationErrors[key]);
+    if (firstInvalid) {
+      setErrors(validationErrors);
+      setTouched({
+        candidateName: true,
+        fatherName: true,
+        dob: true,
+        aadhaar: true,
+        mobile: true,
+        email: true,
+      });
+      focusField(firstInvalid);
+      return;
+    }
+
+    const payload = buildSubmissionPayload(formData);
+    const fingerprint = computeSubmissionFingerprint(payload);
+    const isPendingRetry = pendingRequestRef.current?.fingerprint === fingerprint;
+    if (!isPendingRetry) {
+      const existing = findLocalDuplicateRegistration({
+        eventName: EVENT_CONFIG.eventName,
+        eventDate: EVENT_CONFIG.eventDate,
+        candidateName: payload.candidateName,
+        mobile: payload.mobile,
+      });
+      if (existing) {
+        setDuplicateMatch(existing);
+        return;
+      }
+    }
+
+    await submitRegistration(payload);
+  };
+
+  const handleForceSubmitDuplicate = async () => {
+    if (submittingRef.current) return;
+    const payload = buildSubmissionPayload(formData);
+    setDuplicateMatch(null);
+    await submitRegistration(payload, { forceNew: true });
+  };
+
   const handleNewForm = () => {
     submittingRef.current = false;
     pendingRequestRef.current = null;
@@ -472,6 +518,7 @@ export default function App() {
     setErrors({});
     setTouched({});
     setBannerError('');
+    setDuplicateMatch(null);
     setSubmitting(false);
     setSubmitLabel('कृपया प्रतीक्षा करें...');
     setSlipResult(null);
@@ -524,6 +571,13 @@ export default function App() {
             onExperienceStatusChange={handleExperienceStatusChange}
             onWebsiteChange={(val) => setFormData((prev) => ({ ...prev, website: val }))}
             onSubmit={handleSubmit}
+          />
+        )}
+        {duplicateMatch && (
+          <DuplicateRegistrationModal
+            record={duplicateMatch}
+            onSubmitAgain={handleForceSubmitDuplicate}
+            onClose={() => setDuplicateMatch(null)}
           />
         )}
       </main>
