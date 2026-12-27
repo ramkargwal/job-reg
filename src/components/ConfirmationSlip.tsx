@@ -16,9 +16,6 @@ export function ConfirmationSlip({ result, onNewForm }: ConfirmationSlipProps) {
     message: string;
   } | null>(null);
 
-  const bannerClasses = 'bg-[#ecfdf5] border-[#15803d] text-[#14532d]';
-  const bannerText = 'Registration Successful!';
-
   const handleDownloadSlip = async () => {
     if (downloading) return;
     setDownloading(true);
@@ -46,21 +43,21 @@ export function ConfirmationSlip({ result, onNewForm }: ConfirmationSlipProps) {
 
   return (
     <section
-      className="print-only-card rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"
+      className="print-only-card rounded-xl border border-[#dfd6ec] bg-white p-5 shadow-[0_4px_18px_rgba(36,7,91,0.06)] sm:p-6"
       aria-live="polite"
       data-testid="confirmation-slip"
     >
-      <div className={`mb-5 rounded-lg border-[1.5px] px-4 py-3.5 text-center ${bannerClasses}`}>
-        <div className="text-[17px] font-bold">{bannerText}</div>
-        <p className="mt-1.5 mb-0 text-[14.5px] font-medium leading-relaxed text-[#14532d]/90">
+      <div className="mb-5 rounded-lg border-[1.5px] border-[#0f8f3a] bg-[#ecfdf5] px-4 py-3.5 text-center text-[#0c4f24]">
+        <div className="text-[17px] font-bold">Registration Successful!</div>
+        <p className="mt-1.5 mb-0 text-[14.5px] font-medium leading-relaxed text-[#0c4f24]/90">
           आगे की प्रक्रिया के लिए कृपया नीचे से अपनी रजिस्ट्रेशन स्लिप डाउनलोड कर लें।
         </p>
       </div>
 
-      <div className="mb-5 rounded-xl border-[1.5px] border-[#0b4f8a]/30 bg-slate-50 px-4 py-6 text-center">
-        <div className="mb-1.5 text-sm font-semibold text-[#4b6075]">Registration ID</div>
+      <div className="mb-5 rounded-xl border-[1.5px] border-[#3b0f8c]/30 bg-[#f8f5fe] px-4 py-6 text-center">
+        <div className="mb-1.5 text-sm font-semibold text-[#54466c]">Registration ID</div>
         <div
-          className="break-words text-4xl font-extrabold tracking-wider text-[#0b4f8a]"
+          className="break-words text-4xl font-extrabold tracking-wider text-[#3b0f8c]"
           data-testid="slip-reg-id"
         >
           {result.registrationId}
@@ -72,7 +69,7 @@ export function ConfirmationSlip({ result, onNewForm }: ConfirmationSlipProps) {
           type="button"
           onClick={handleDownloadSlip}
           disabled={downloading}
-          className="inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#0b4f8a] px-4 py-3 text-base font-bold text-white transition hover:bg-[#083b68] disabled:cursor-not-allowed disabled:opacity-75"
+          className="inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-[#3b0f8c] to-[#5517a6] px-4 py-3 text-base font-bold text-white shadow-[0_4px_14px_rgba(59,15,140,0.25)] transition hover:from-[#2c0a6e] hover:to-[#431088] disabled:cursor-not-allowed disabled:opacity-75"
         >
           <Download className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
           <span>{downloading ? 'कृपया प्रतीक्षा करें...' : 'Download Slip'}</span>
@@ -80,7 +77,7 @@ export function ConfirmationSlip({ result, onNewForm }: ConfirmationSlipProps) {
         <button
           type="button"
           onClick={onNewForm}
-          className="min-h-[48px] w-full cursor-pointer rounded-lg border-[1.5px] border-[#0b4f8a] bg-white px-4 py-3 text-base font-bold text-[#0b4f8a] transition hover:bg-[#eef5fc]"
+          className="min-h-[48px] w-full cursor-pointer rounded-lg border-[1.5px] border-[#3b0f8c] bg-white px-4 py-3 text-base font-bold text-[#3b0f8c] transition hover:bg-[#f4effd]"
         >
           Fill New Form
         </button>
@@ -93,7 +90,7 @@ export function ConfirmationSlip({ result, onNewForm }: ConfirmationSlipProps) {
           data-testid="download-notice"
           className={`no-print mt-3 mb-0 rounded-lg border px-3.5 py-2.5 text-center text-[14px] font-medium leading-relaxed ${
             downloadNotice.tone === 'success'
-              ? 'border-[#15803d]/35 bg-[#ecfdf5] text-[#14532d]'
+              ? 'border-[#0f8f3a]/35 bg-[#ecfdf5] text-[#0c4f24]'
               : 'border-[#b45309]/40 bg-[#fffbeb] text-[#78350f]'
           }`}
         >
@@ -103,7 +100,7 @@ export function ConfirmationSlip({ result, onNewForm }: ConfirmationSlipProps) {
 
       <p
         data-testid="single-registration-note"
-        className="no-print mt-3.5 mb-0 text-center text-[14px] font-semibold leading-relaxed text-[#4b6075]"
+        className="no-print mt-3.5 mb-0 text-center text-[14px] font-semibold leading-relaxed text-[#54466c]"
       >
         कृपया एक ही बार रजिस्ट्रेशन करें।
       </p>

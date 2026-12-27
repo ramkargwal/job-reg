@@ -5,9 +5,6 @@
 const SHEET_NAME = "Sheet1";
 const REG_PREFIX = "R";
 
-// Change to true to make Aadhaar Number mandatory
-const AADHAAR_REQUIRED = false;
-
 // Default open/closed state (you can also toggle instantly without redeploying
 // by running closeRegistration() or openRegistration() from the Run dropdown).
 const REGISTRATION_OPEN = true;
@@ -18,7 +15,7 @@ const REQUEST_CACHE_PREFIX = "REQ_";
 const REQUEST_CACHE_TTL_SECONDS = 21600; // 6 hours (Apps Script max)
 const REG_OPEN_CACHE_KEY = "REG_OPEN_STATUS";
 const REG_OPEN_CACHE_TTL_SECONDS = 60;
-const LOCK_WAIT_MS = 9000;
+const LOCK_WAIT_MS = 30000;
 const INITIAL_SHEET_ROWS = 3000;
 const ROW_GROWTH_CHUNK = 500;
 const EVENT_TIMEZONE = "Asia/Kolkata";
@@ -32,7 +29,6 @@ const SHEET_HEADERS = [
   "DOB",
   "Gender",
   "Category",
-  "Aadhaar_No",
   "Mobile_No",
   "Email_ID",
   "Full_Address",
@@ -101,23 +97,10 @@ const ALLOWED_QUALIFICATION_OPTIONS = {
   ]
 };
 
-const VERHOEFF_D = [
-  [0,1,2,3,4,5,6,7,8,9],[1,2,3,4,0,6,7,8,9,5],[2,3,4,0,1,7,8,9,5,6],
-  [3,4,0,1,2,8,9,5,6,7],[4,0,1,2,3,9,5,6,7,8],[5,9,8,7,6,0,4,3,2,1],
-  [6,5,9,8,7,1,0,4,3,2],[7,6,5,9,8,2,1,0,4,3],[8,7,6,5,9,3,2,1,0,4],
-  [9,8,7,6,5,4,3,2,1,0]
-];
-const VERHOEFF_P = [
-  [0,1,2,3,4,5,6,7,8,9],[1,5,7,6,2,8,3,0,9,4],[5,8,0,3,7,9,6,1,4,2],
-  [8,9,1,6,0,4,3,5,2,7],[9,4,5,3,1,2,6,8,7,0],[4,2,8,6,5,7,3,9,0,1],
-  [2,7,9,3,8,0,6,4,1,5],[7,0,4,6,9,1,3,2,5,8]
-];
-
 function applyPlainTextFormats(sheet, startRow, numRows) {
   if (numRows <= 0) return;
-  sheet.getRange(startRow, 6, numRows, 1).setNumberFormat("@");  // F: DOB
-  sheet.getRange(startRow, 9, numRows, 1).setNumberFormat("@");  // I: Aadhaar_No
-  sheet.getRange(startRow, 10, numRows, 1).setNumberFormat("@"); // J: Mobile_No
+  sheet.getRange(startRow, 6, numRows, 1).setNumberFormat("@"); // F: DOB
+  sheet.getRange(startRow, 9, numRows, 1).setNumberFormat("@"); // I: Mobile_No
 }
 
 // Optional manual helper — doPost() automatically calls setupSheet() on the
@@ -316,15 +299,6 @@ function isValidEmail(email) {
   return trimmed.indexOf("..") === -1 && /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(trimmed);
 }
 
-function validateVerhoeff(num) {
-  if (!/^[2-9]\d{11}$/.test(num)) return false;
-  let c = 0;
-  for (let i = 0; i < num.length; i++) {
-    c = VERHOEFF_D[c][VERHOEFF_P[i % 8][parseInt(num.charAt(num.length - 1 - i), 10)]];
-  }
-  return c === 0;
-}
-
 function sanitizeForSheet(val) {
   const str = String(val === undefined || val === null ? "" : val).trim();
   if (!str) return "";
@@ -384,17 +358,15 @@ function computeNextRegNumber(sheet, lastRow, props) {
 
   // Cross-check the last written Registration_ID cell (1-cell read) so a previous
   // setProperty() failure after flush() can never reuse an existing ID.
-  if (lastRow > 1) {
-    const lastIdRaw = String(sheet.getRange(lastRow, 2, 1, 1).getValues()[0][0] || "").trim();
-    const lastMatch = lastIdRaw.match(/^(?:[A-Z]+-?)(\d+)$/);
-    if (lastMatch) {
-      const sheetLastNum = parseInt(lastMatch[1], 10);
-      if (!isNaN(sheetLastNum) && sheetLastNum > lastNum) lastNum = sheetLastNum;
-    }
+  const lastIdRaw = String(sheet.getRange(lastRow, 2, 1, 1).getValues()[0][0] || "").trim();
+  const lastMatch = lastIdRaw.match(/^(?:[A-Z]+-?)(\d+)$/);
+  if (lastMatch) {
+    const sheetLastNum = parseInt(lastMatch[1], 10);
+    if (!isNaN(sheetLastNum) && sheetLastNum > lastNum) lastNum = sheetLastNum;
   }
 
   // Only scan full ID column if neither PropertiesService nor the last row had a valid ID
-  if (lastNum === 0 && lastRow > 1) {
+  if (lastNum === 0) {
     const idValues = sheet.getRange(2, 2, lastRow - 1, 1).getValues();
     for (let i = 0; i < idValues.length; i++) {
       const rawId = String(idValues[i][0] || "").trim();
@@ -426,7 +398,6 @@ function doPost(e) {
   const dob = String(data.dob || "").trim();
   const gender = String(data.gender || "").trim();
   const category = String(data.category || "").trim();
-  const aadhaar = String(data.aadhaar || "").trim();
   const mobile = normalizeMobile(data.mobile);
   const email = String(data.email || "").trim();
   const address = String(data.address || "").trim();
@@ -450,8 +421,6 @@ function doPost(e) {
   if (calculateAgeYears(dob, todayISO) < 14) return jsonResponse({ status: "error", message: "Minimum age not qualified (minimum 14 years required)." });
   if (ALLOWED_GENDER.indexOf(gender) === -1) return jsonResponse({ status: "error", message: "Please select a valid gender." });
   if (ALLOWED_CATEGORY.indexOf(category) === -1) return jsonResponse({ status: "error", message: "Please select your category." });
-  if (AADHAAR_REQUIRED && !aadhaar) return jsonResponse({ status: "error", message: "Please enter your 12-digit Aadhaar number." });
-  if (aadhaar !== "" && (!/^\d{12}$/.test(aadhaar) || !validateVerhoeff(aadhaar))) return jsonResponse({ status: "error", message: "Invalid Aadhaar number. Please check all 12 digits." });
   if (!isValidMobile(mobile)) return jsonResponse({ status: "error", message: "Wrong mobile number." });
   if (email !== "") {
     if (email.length > EMAIL_MAX_LENGTH) return jsonResponse({ status: "error", message: "Email ID cannot exceed " + EMAIL_MAX_LENGTH + " characters." });
@@ -556,7 +525,7 @@ function doPost(e) {
 
     const newRow = [
       serialNo, registrationId, submittedAt, sanitizeForSheet(candidateName),
-      sanitizeForSheet(fatherName), dob, gender, category, aadhaar, mobile,
+      sanitizeForSheet(fatherName), dob, gender, category, mobile,
       sanitizeForSheet(email), sanitizeForSheet(address), state, district,
       qualification, streamTrade, streamTrade === "Other" ? sanitizeForSheet(otherDetails) : "",
       sanitizeForSheet(institutionName), passoutYear, experienceStatus, experienceYears

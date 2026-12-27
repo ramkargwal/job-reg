@@ -1,13 +1,15 @@
 @import "tailwindcss";
 
 :root {
-  --page-bg: #f3f6fb;
-  --text-main: #102438;
+  --page-bg: #f5f3ff;
+  --text-main: #1a1236;
 }
 
 html,
 body {
   background-color: var(--page-bg);
+  background-image: linear-gradient(155deg, #fffdf0 0%, #f5f3ff 42%, #eefaf4 74%, #fff3ec 100%);
+  background-attachment: fixed;
   color: var(--text-main);
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   line-height: 1.5;
@@ -37,6 +39,7 @@ body {
   html,
   body {
     background: #ffffff !important;
+    background-image: none !important;
   }
 
   .no-print {
@@ -45,23 +48,24 @@ body {
 
   .print-only-card {
     box-shadow: none !important;
-    border: 1.5px solid #0b3b6e !important;
+    border: 1.5px solid #3b0f8c !important;
     max-width: 100% !important;
     margin: 0 !important;
   }
 
   .print-header-card {
     box-shadow: none !important;
-    border: 1.5px solid #0b3b6e !important;
-    border-top: 3px solid #c5963e !important;
-    color: #0b3b6e !important;
+    border: 1.5px solid #3b0f8c !important;
+    border-top: 3px solid #f26b1d !important;
+    border-bottom: 3px solid #0f8f3a !important;
+    color: #3b0f8c !important;
     background: #ffffff !important;
   }
 
   .print-header-card .header-inst,
   .print-header-card .header-title,
   .print-header-card .header-date {
-    color: #0b3b6e !important;
+    color: #3b0f8c !important;
     text-shadow: none !important;
   }
 }

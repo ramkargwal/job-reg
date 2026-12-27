@@ -18,10 +18,9 @@ import {
   NAME_MAX_LENGTH,
   OTHER_DETAILS_MAX_LENGTH,
   QUALIFICATION_OPTIONS,
+  REQUEST_TIMEOUT_MS,
   SHEET_HEADERS,
   STATE_OPTIONS,
-  VERHOEFF_D,
-  VERHOEFF_P,
   buildSubmissionPayload,
   calculateAgeYears,
   computeRetryDelayMs,
@@ -45,34 +44,22 @@ import {
   toTitleCase,
   validateFormData,
   validateNameField,
-  validateVerhoeff,
 } from './registrationLogic';
-
-const VERHOEFF_INV = [0, 4, 3, 2, 1, 5, 6, 7, 8, 9];
-
-function makeValidVerhoeffString(prefix11: string): string {
-  let c = 0;
-  const reversed = prefix11.split('').reverse().map(Number);
-  for (let i = 0; i < reversed.length; i++) {
-    c = VERHOEFF_D[c][VERHOEFF_P[(i + 1) % 8][reversed[i]]];
-  }
-  return prefix11 + String(VERHOEFF_INV[c]);
-}
 
 const DEVANAGARI_RE = /[\u0900-\u097F]/;
 
-test('Sheet headers match exact 21-column Sheet1 contract', () => {
-  assert.equal(SHEET_HEADERS.length, 21);
+test('Sheet headers match exact 20-column Sheet1 contract', () => {
+  assert.equal(SHEET_HEADERS.length, 20);
   assert.equal(SHEET_HEADERS[0], 'Serial_No');
   assert.equal(SHEET_HEADERS[1], 'Registration_ID');
   assert.equal(SHEET_HEADERS[5], 'DOB');
-  assert.equal(SHEET_HEADERS[8], 'Aadhaar_No');
-  assert.equal(SHEET_HEADERS[9], 'Mobile_No');
-  assert.equal(SHEET_HEADERS[12], 'State');
-  assert.equal(SHEET_HEADERS[13], 'District');
-  assert.equal(SHEET_HEADERS[17], 'Institution_Name');
-  assert.equal(SHEET_HEADERS[19], 'Experience_Status');
-  assert.equal(SHEET_HEADERS[20], 'Experience_Years');
+  assert.equal(SHEET_HEADERS[8], 'Mobile_No');
+  assert.equal(SHEET_HEADERS[11], 'State');
+  assert.equal(SHEET_HEADERS[12], 'District');
+  assert.equal(SHEET_HEADERS[16], 'Institution_Name');
+  assert.equal(SHEET_HEADERS[18], 'Experience_Status');
+  assert.equal(SHEET_HEADERS[19], 'Experience_Years');
+  assert.ok(!SHEET_HEADERS.includes('Aadhaar_No' as never));
   assert.ok(!SHEET_HEADERS.includes('Updated_At' as never));
   assert.ok(!SHEET_HEADERS.includes('Status' as never));
   assert.ok(!SHEET_HEADERS.includes('Sheet_Row' as never));
@@ -163,17 +150,6 @@ test('QUALIFICATION_OPTIONS is 100% English, alphabetically sorted, no duplicate
   }
 });
 
-test('Verhoeff checksum accepts valid 12-digit input starting 2-9 and rejects leading 0/1 or tampered digit', () => {
-  const valid = makeValidVerhoeffString('23456789012');
-  const lastDigit = Number(valid[11]);
-  const tampered = valid.slice(0, 11) + String((lastDigit + 1) % 10);
-  const leadingZero = makeValidVerhoeffString('00000000001');
-  assert.equal(validateVerhoeff(valid), true);
-  assert.equal(validateVerhoeff(tampered), false);
-  assert.equal(validateVerhoeff(leadingZero), false);
-  assert.equal(validateVerhoeff('12345'), false);
-});
-
 test('toTitleCase and calculateAgeYears behave accurately', () => {
   assert.equal(toTitleCase('amit kumar sharma'), 'Amit Kumar Sharma');
   assert.equal(toTitleCase('RAJESH '), 'Rajesh ');
@@ -233,28 +209,6 @@ test('getLiveFieldFeedback gives immediate valid/error status on typing and blur
     tone: 'valid',
     message: 'Valid email ID.',
   });
-
-  // Aadhaar
-  assert.equal(getLiveFieldFeedback('aadhaar', '', { isBlur: true }), null);
-  assert.equal(getLiveFieldFeedback('aadhaar', '23456', { isBlur: false }), null);
-  assert.deepEqual(getLiveFieldFeedback('aadhaar', '23456', { isBlur: true }), {
-    tone: 'error',
-    message: 'Aadhaar number must be exactly 12 digits.',
-  });
-  assert.deepEqual(getLiveFieldFeedback('aadhaar', '0123', { isBlur: false }), {
-    tone: 'error',
-    message: 'Invalid Aadhaar number. Please check all 12 digits.',
-  });
-  const validAadhaar = makeValidVerhoeffString('23456789012');
-  assert.deepEqual(getLiveFieldFeedback('aadhaar', validAadhaar, { isBlur: false }), {
-    tone: 'valid',
-    message: 'Valid 12-digit Aadhaar number.',
-  });
-  const tampered = validAadhaar.slice(0, 11) + String((Number(validAadhaar[11]) + 1) % 10);
-  assert.deepEqual(getLiveFieldFeedback('aadhaar', tampered, { isBlur: false }), {
-    tone: 'error',
-    message: 'Invalid Aadhaar number. Please check all 12 digits.',
-  });
 });
 
 test('normalizeMobile and sanitizeForSheet behave accurately', () => {
@@ -290,7 +244,6 @@ test('validateFormData enforces English error messages and all rules', () => {
   assert.ok(emptyErrors.category);
   assert.equal(emptyErrors.email, undefined);
   assert.ok(emptyErrors.mobile);
-  assert.equal(emptyErrors.aadhaar, undefined);
 
   const valid = createEmptyFormData();
   valid.candidateName = 'Amit Sharma';
@@ -401,15 +354,6 @@ test('validateFormData enforces English error messages and all rules', () => {
   assert.equal(getMaxPassoutYear(new Date(2030, 4, 10)), 2031);
   assert.equal(getPassoutYears(new Date(2027, 0, 1))[0], '2028');
   valid.passoutYear = '2024';
-
-  valid.aadhaar = '12345';
-  assert.equal(
-    validateFormData(valid, { todayISO: '2026-12-25' }).aadhaar,
-    'Aadhaar number must be exactly 12 digits.',
-  );
-  valid.aadhaar = makeValidVerhoeffString('23456789012');
-  assert.equal(validateFormData(valid, { todayISO: '2026-12-25' }).aadhaar, undefined);
-  valid.aadhaar = '';
 
   valid.gender = 'Other';
   assert.ok(validateFormData(valid, { todayISO: '2026-12-25' }).gender);
@@ -531,7 +475,7 @@ test('Code.gs parses cleanly with zero duplicate mobile matching', () => {
   assert.ok(gs.includes('"Institution_Name"'));
   assert.ok(gs.includes('ALLOWED_STATES'));
   assert.ok(gs.includes('HARYANA_DISTRICTS'));
-  assert.ok(!gs.includes('VERHOEFF_INV'));
+  assert.ok(!/aadhaar|verhoeff/i.test(gs), 'Code.gs must not contain Aadhaar or Verhoeff references');
   assert.ok(gs.includes('isValidISODate'));
   assert.ok(gs.includes('"Experience_Status"'));
   assert.ok(gs.includes('"Experience_Years"'));
@@ -844,7 +788,6 @@ test('Code.gs VM simulation handles 1,000+ append-only submissions, row expansio
     dob: '2004-05-15',
     gender: 'Male',
     category: 'General',
-    aadhaar: '',
     mobile: '9876543210',
     email: 'amit@example.com',
     address: 'Street 1, Hansi',
@@ -881,23 +824,26 @@ test('Code.gs VM simulation handles 1,000+ append-only submissions, row expansio
   assert.equal(lockAttempts, lockBeforeInvalid, 'Invalid request must not acquire script lock');
 
   // 2. First valid submission auto-runs setupSheet(): expands 1,000 -> 3,000 rows,
-  // formats DOB/Aadhaar/Mobile as "@", uses 8-10s lock wait, writes IST Submitted_At, and flushes inside lock
+  // formats DOB/Mobile as "@", uses 30s lock wait below REQUEST_TIMEOUT_MS, writes IST Submitted_At, and flushes inside lock
   const r1 = post({ ...baseParam, requestId: 'req-candidate-0001' });
   assert.equal(r1.status, 'success');
   assert.equal(r1.registrationId, 'R0001');
   assert.equal(r1.serialNo, 1);
   assert.equal(r1.submittedAt, '2026-12-25 14:35:20');
   assert.equal(rows[1][2], '2026-12-25 14:35:20');
-  assert.ok(lastLockWaitMs >= 8000 && lastLockWaitMs <= 10000, `Unexpected LOCK_WAIT_MS: ${lastLockWaitMs}`);
+  assert.equal(lastLockWaitMs, 30000, `Unexpected LOCK_WAIT_MS: ${lastLockWaitMs}`);
+  assert.ok(
+    REQUEST_TIMEOUT_MS > lastLockWaitMs,
+    `REQUEST_TIMEOUT_MS (${REQUEST_TIMEOUT_MS}) must exceed LOCK_WAIT_MS (${lastLockWaitMs})`,
+  );
   assert.equal(maxRowsCount, 3000);
   assert.equal(insertRowsCalls[0].afterPosition, 1000);
   assert.equal(insertRowsCalls[0].howMany, 2000);
   assert.deepEqual(
-    formattedRanges.slice(0, 3),
+    formattedRanges.slice(0, 2),
     [
       { startRow: 1, col: 6, numRows: 3000, format: '@' },
       { startRow: 1, col: 9, numRows: 3000, format: '@' },
-      { startRow: 1, col: 10, numRows: 3000, format: '@' },
     ],
   );
   assert.equal(flushCallsWhileLocked, 1);
@@ -975,7 +921,6 @@ test('Code.gs VM simulation handles 1,000+ append-only submissions, row expansio
     [
       { startRow: 1002, col: 6, numRows: 500, format: '@' },
       { startRow: 1002, col: 9, numRows: 500, format: '@' },
-      { startRow: 1002, col: 10, numRows: 500, format: '@' },
     ],
   );
 

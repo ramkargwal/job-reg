@@ -48,7 +48,7 @@ const FIELD_MAX_LENGTHS: Partial<Record<FormFieldKey, number>> = {
   otherInstitutionName: INSTITUTION_MAX_LENGTH,
 };
 
-const LIVE_FIELDS: LiveValidatedFieldKey[] = ['candidateName', 'fatherName', 'dob', 'aadhaar', 'mobile', 'email'];
+const LIVE_FIELDS_SET = new Set<FormFieldKey>(['candidateName', 'fatherName', 'dob', 'mobile', 'email']);
 const PENDING_REQUEST_STORAGE_KEY = 'jobfair_pending_request_v1';
 
 interface PendingRequestRecord {
@@ -103,7 +103,7 @@ async function fetchWithTimeout(
 const SCRIPT_URL = String(import.meta.env.VITE_SCRIPT_URL || EVENT_CONFIG.scriptUrl).trim();
 
 function isLiveField(field: FormFieldKey): field is LiveValidatedFieldKey {
-  return LIVE_FIELDS.includes(field as LiveValidatedFieldKey);
+  return LIVE_FIELDS_SET.has(field);
 }
 
 const FIELD_ORDER: FormFieldKey[] = [
@@ -112,7 +112,6 @@ const FIELD_ORDER: FormFieldKey[] = [
   'dob',
   'category',
   'gender',
-  'aadhaar',
   'mobile',
   'email',
   'state',
@@ -157,10 +156,8 @@ async function sendToAppsScriptWithRetry(
       }
       return data;
     } catch (err) {
-      const isPermanentHttpError =
-        err instanceof Error &&
-        /^Server returned HTTP (\d+)$/.test(err.message) &&
-        !isRetryableHttpStatus(Number(err.message.match(/(\d+)$/)?.[1]));
+      const httpMatch = err instanceof Error ? /^Server returned HTTP (\d+)$/.exec(err.message) : null;
+      const isPermanentHttpError = Boolean(httpMatch && !isRetryableHttpStatus(Number(httpMatch[1])));
       if (isPermanentHttpError || attempt >= MAX_SUBMIT_RETRIES) {
         throw err;
       }
@@ -474,7 +471,6 @@ export default function App() {
         candidateName: true,
         fatherName: true,
         dob: true,
-        aadhaar: true,
         mobile: true,
         email: true,
       });
@@ -526,29 +522,36 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f3f6fb] px-3 py-4 pb-10 sm:px-4 sm:py-7">
+    <div className="min-h-screen bg-[linear-gradient(155deg,#fffdf0_0%,#f5f3ff_42%,#eefaf4_74%,#fff3ec_100%)] px-3 py-4 pb-10 sm:px-4 sm:py-7">
       <main className="mx-auto w-full max-w-[780px]">
-        <header className="print-header-card mb-5 overflow-hidden rounded-2xl bg-gradient-to-br from-[#072c56] via-[#0c467e] to-[#093664] text-center text-white shadow-[0_12px_32px_rgba(7,44,86,0.22)]">
-          <div className="h-[3px] w-full bg-gradient-to-r from-[#b88935] via-[#e6c373] to-[#b88935]" aria-hidden="true" />
+        <header className="print-header-card mb-5 overflow-hidden rounded-2xl bg-gradient-to-br from-[#24075b] via-[#3b0f8c] to-[#56199f] text-center text-white shadow-[0_14px_34px_rgba(36,7,91,0.28)]">
+          <div
+            className="h-1 w-full bg-gradient-to-r from-[#f26b1d] via-[#f6c945] to-[#c4121a]"
+            aria-hidden="true"
+          />
           <div className="px-5 py-7 sm:px-8 sm:py-9">
-            <p className="header-inst font-display m-0 text-[12.5px] font-semibold uppercase tracking-[0.18em] text-[#dce8f5] sm:text-[14.5px]">
+            <p className="header-inst font-display m-0 text-[12.5px] font-semibold uppercase tracking-[0.18em] text-[#efe7ff] sm:text-[14.5px]">
               {EVENT_CONFIG.instituteName}
             </p>
             <h1
-              className={`header-title font-display mt-2 mb-0 font-extrabold leading-[1.14] tracking-[-0.025em] text-balance text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.18)] sm:mt-2.5 ${
+              className={`header-title font-display mt-2 mb-0 font-extrabold leading-[1.14] tracking-[-0.025em] text-balance text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.24)] sm:mt-2.5 ${
                 longTitle ? 'text-[26px] sm:text-[36px]' : 'text-[34px] sm:text-[46px]'
               }`}
             >
               {EVENT_CONFIG.eventName}
             </h1>
             <div className="mt-4 flex items-center justify-center gap-3 sm:mt-5 sm:gap-4">
-              <span className="h-px w-8 bg-[#d4a64a]/60 sm:w-12" aria-hidden="true" />
-              <p className="header-date font-display m-0 text-[15px] font-semibold tracking-[0.08em] text-[#f6dfa4] tabular-nums sm:text-[17.5px]">
+              <span className="h-px w-8 bg-[#f6c945]/75 sm:w-12" aria-hidden="true" />
+              <p className="header-date font-display m-0 text-[15px] font-semibold tracking-[0.08em] text-[#fde08d] tabular-nums sm:text-[17.5px]">
                 {EVENT_CONFIG.eventDate}
               </p>
-              <span className="h-px w-8 bg-[#d4a64a]/60 sm:w-12" aria-hidden="true" />
+              <span className="h-px w-8 bg-[#f6c945]/75 sm:w-12" aria-hidden="true" />
             </div>
           </div>
+          <div
+            className="h-[3px] w-full bg-gradient-to-r from-[#0f8f3a] via-[#1ea84d] to-[#0f8f3a]"
+            aria-hidden="true"
+          />
         </header>
 
         {slipResult ? (

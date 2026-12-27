@@ -8,23 +8,23 @@ interface RegistrationClosedProps {
 export function RegistrationClosed({ message }: RegistrationClosedProps) {
   return (
     <section
-      className="rounded-xl border border-slate-200 bg-white px-6 py-10 text-center shadow-sm sm:px-10 sm:py-12"
+      className="rounded-xl border border-[#dfd6ec] bg-white px-6 py-10 text-center shadow-[0_4px_18px_rgba(36,7,91,0.06)] sm:px-10 sm:py-12"
       aria-live="polite"
       data-testid="registration-closed"
     >
-      <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-[#eef4fa] text-[#0b4f8a]">
+      <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-[#f4effd] text-[#3b0f8c]">
         <CalendarOff className="h-7 w-7" aria-hidden="true" />
       </div>
 
-      <h2 className="font-display m-0 text-[22px] font-bold tracking-[-0.015em] text-[#102438] sm:text-[26px]">
+      <h2 className="font-display m-0 text-[22px] font-bold tracking-[-0.015em] text-[#1a1236] sm:text-[26px]">
         Registration Closed
       </h2>
 
-      <p className="mx-auto mt-3 mb-0 max-w-[460px] text-[15.5px] leading-relaxed text-[#4b6075]">
+      <p className="mx-auto mt-3 mb-0 max-w-[460px] text-[15.5px] leading-relaxed text-[#54466c]">
         {message}
       </p>
 
-      <div className="mx-auto mt-7 max-w-[320px] border-t border-slate-200 pt-4 text-[13.5px] font-medium text-[#64748b]">
+      <div className="mx-auto mt-7 max-w-[320px] border-t border-[#dfd6ec] pt-4 text-[13.5px] font-medium text-[#6b5d82]">
         {EVENT_CONFIG.instituteName} &middot; {EVENT_CONFIG.eventDate}
       </div>
     </section>

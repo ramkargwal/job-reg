@@ -1,6 +1,5 @@
 import { useMemo, useRef } from 'react';
 import {
-  AADHAAR_REQUIRED,
   ADDRESS_MAX_LENGTH,
   CATEGORY_OPTIONS,
   EMAIL_MAX_LENGTH,
@@ -45,7 +44,7 @@ interface RegistrationFormProps {
 }
 
 const INPUT_CLASS_BASE =
-  'jobfair-input w-full rounded-lg border-[1.5px] bg-white px-3 py-2.5 text-base text-[#102438] transition focus:border-[#0b4f8a] focus:outline-none focus:ring-[3px] focus:ring-[#0b4f8a]/20';
+  'jobfair-input w-full rounded-lg border-[1.5px] bg-white px-3 py-2.5 text-base text-[#1a1236] transition focus:border-[#3b0f8c] focus:outline-none focus:ring-[3px] focus:ring-[#3b0f8c]/20';
 
 export function RegistrationForm({
   formData,
@@ -96,7 +95,7 @@ export function RegistrationForm({
   const todayISO = useMemo(() => getTodayISODate(), []);
 
   const inputBorderClass = (field: FormFieldKey) =>
-    errors[field] ? 'border-[#b91c1c] bg-[#fef2f2]' : 'border-[#cbd5e1]';
+    errors[field] ? 'border-[#b91c1c] bg-[#fef2f2]' : 'border-[#cec3e0]';
 
   const renderFieldError = (field: FormFieldKey) =>
     errors[field] ? (
@@ -127,17 +126,17 @@ export function RegistrationForm({
       {/* Section 1: Personal Information */}
       <section
         aria-labelledby="sec-personal"
-        className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
+        className="rounded-xl border border-[#dfd6ec] bg-white p-4 shadow-[0_4px_18px_rgba(36,7,91,0.06)] sm:p-6"
       >
         <h2
           id="sec-personal"
-          className="mb-4 border-b-2 border-slate-200 pb-2.5 text-lg font-bold text-[#0b4f8a]"
+          className="mb-4 border-b-2 border-[#ebe4f7] pb-2.5 text-lg font-bold text-[#3b0f8c]"
         >
           Personal Information
         </h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="candidateName" className="text-[15px] font-semibold text-[#102438]">
+            <label htmlFor="candidateName" className="text-[15px] font-semibold text-[#1a1236]">
               Candidate Name <span className="text-[#b91c1c]">*</span>
             </label>
             <input
@@ -157,7 +156,7 @@ export function RegistrationForm({
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="fatherName" className="text-[15px] font-semibold text-[#102438]">
+            <label htmlFor="fatherName" className="text-[15px] font-semibold text-[#1a1236]">
               Father&apos;s Name <span className="text-[#b91c1c]">*</span>
             </label>
             <input
@@ -176,7 +175,7 @@ export function RegistrationForm({
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="dob" className="text-[15px] font-semibold text-[#102438]">
+            <label htmlFor="dob" className="text-[15px] font-semibold text-[#1a1236]">
               Date of Birth <span className="text-[#b91c1c]">*</span>
             </label>
             <input
@@ -194,7 +193,7 @@ export function RegistrationForm({
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="category" className="text-[15px] font-semibold text-[#102438]">
+            <label htmlFor="category" className="text-[15px] font-semibold text-[#1a1236]">
               Category <span className="text-[#b91c1c]">*</span>
             </label>
             <select
@@ -212,15 +211,11 @@ export function RegistrationForm({
                 </option>
               ))}
             </select>
-            {errors.category && (
-              <p role="alert" className="m-0 text-[13.5px] font-medium text-[#b91c1c]">
-                {errors.category}
-              </p>
-            )}
+            {renderFieldError('category')}
           </div>
 
           <div className="flex flex-col gap-1.5 sm:col-span-2">
-            <span className="text-[15px] font-semibold text-[#102438]">
+            <span className="text-[15px] font-semibold text-[#1a1236]">
               Gender <span className="text-[#b91c1c]">*</span>
             </span>
             <div role="radiogroup" aria-label="Gender" className="flex flex-wrap gap-2.5">
@@ -233,8 +228,8 @@ export function RegistrationForm({
                       errors.gender
                         ? 'border-[#b91c1c] bg-[#fef2f2]'
                         : checked
-                          ? 'border-[#0b4f8a] bg-[#eef5fc] font-semibold text-[#083b68]'
-                          : 'border-[#cbd5e1] bg-white font-medium text-[#102438]'
+                          ? 'border-[#3b0f8c] bg-[#f4effd] font-semibold text-[#2a0968]'
+                          : 'border-[#cec3e0] bg-white font-medium text-[#1a1236]'
                     }`}
                   >
                     <input
@@ -243,44 +238,14 @@ export function RegistrationForm({
                       value={opt.value}
                       checked={checked}
                       onChange={() => onFieldChange('gender', opt.value)}
-                      className="h-[18px] w-[18px] accent-[#0b4f8a]"
+                      className="h-[18px] w-[18px] accent-[#3b0f8c]"
                     />
                     <span>{opt.label}</span>
                   </label>
                 );
               })}
             </div>
-            {errors.gender && (
-              <p role="alert" className="m-0 text-[13.5px] font-medium text-[#b91c1c]">
-                {errors.gender}
-              </p>
-            )}
-          </div>
-
-          <div className="flex flex-col gap-1.5 sm:col-span-2">
-            <label htmlFor="aadhaar" className="text-[15px] font-semibold text-[#102438]">
-              Aadhaar Number{' '}
-              {AADHAAR_REQUIRED ? (
-                <span className="text-[#b91c1c]">*</span>
-              ) : (
-                <span className="text-[13px] font-normal text-[#4b6075]">(Optional)</span>
-              )}
-            </label>
-            <input
-              id="aadhaar"
-              name="aadhaar"
-              type="text"
-              inputMode="numeric"
-              maxLength={12}
-              autoComplete="off"
-              placeholder="Enter 12 digits"
-              value={formData.aadhaar}
-              aria-invalid={Boolean(errors.aadhaar)}
-              onChange={(e) => onFieldChange('aadhaar', e.target.value.replace(/\D/g, '').slice(0, 12))}
-              onBlur={(e) => onFieldBlur('aadhaar', e.currentTarget.value)}
-              className={`${INPUT_CLASS_BASE} ${inputBorderClass('aadhaar')}`}
-            />
-            {renderFieldError('aadhaar')}
+            {renderFieldError('gender')}
           </div>
         </div>
       </section>
@@ -288,17 +253,17 @@ export function RegistrationForm({
       {/* Section 2: Contact and Address */}
       <section
         aria-labelledby="sec-contact"
-        className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
+        className="rounded-xl border border-[#dfd6ec] bg-white p-4 shadow-[0_4px_18px_rgba(36,7,91,0.06)] sm:p-6"
       >
         <h2
           id="sec-contact"
-          className="mb-4 border-b-2 border-slate-200 pb-2.5 text-lg font-bold text-[#0b4f8a]"
+          className="mb-4 border-b-2 border-[#ebe4f7] pb-2.5 text-lg font-bold text-[#3b0f8c]"
         >
           Contact and Address
         </h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="mobile" className="text-[15px] font-semibold text-[#102438]">
+            <label htmlFor="mobile" className="text-[15px] font-semibold text-[#1a1236]">
               Mobile Number <span className="text-[#b91c1c]">*</span>
             </label>
             <input
@@ -319,9 +284,9 @@ export function RegistrationForm({
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="email" className="text-[15px] font-semibold text-[#102438]">
+            <label htmlFor="email" className="text-[15px] font-semibold text-[#1a1236]">
               Email ID{' '}
-              <span className="text-[13px] font-normal text-[#4b6075]">(Optional)</span>
+              <span className="text-[13px] font-normal text-[#54466c]">(Optional)</span>
             </label>
             <input
               id="email"
@@ -340,7 +305,7 @@ export function RegistrationForm({
           </div>
 
           <div className="flex flex-col gap-1.5 sm:col-span-2">
-            <label htmlFor="state" className="text-[15px] font-semibold text-[#102438]">
+            <label htmlFor="state" className="text-[15px] font-semibold text-[#1a1236]">
               State <span className="text-[#b91c1c]">*</span>
             </label>
             <select
@@ -358,16 +323,12 @@ export function RegistrationForm({
                 </option>
               ))}
             </select>
-            {errors.state && (
-              <p role="alert" className="m-0 text-[13.5px] font-medium text-[#b91c1c]">
-                {errors.state}
-              </p>
-            )}
+            {renderFieldError('state')}
           </div>
 
           {formData.state === 'Haryana' && (
             <div className="flex flex-col gap-1.5 sm:col-span-2">
-              <label htmlFor="district" className="text-[15px] font-semibold text-[#102438]">
+              <label htmlFor="district" className="text-[15px] font-semibold text-[#1a1236]">
                 District <span className="text-[#b91c1c]">*</span>
               </label>
               <select
@@ -385,16 +346,12 @@ export function RegistrationForm({
                   </option>
                 ))}
               </select>
-              {errors.district && (
-                <p role="alert" className="m-0 text-[13.5px] font-medium text-[#b91c1c]">
-                  {errors.district}
-                </p>
-              )}
+              {renderFieldError('district')}
             </div>
           )}
 
           <div className="flex flex-col gap-1.5 sm:col-span-2">
-            <label htmlFor="address" className="text-[15px] font-semibold text-[#102438]">
+            <label htmlFor="address" className="text-[15px] font-semibold text-[#1a1236]">
               Full Address <span className="text-[#b91c1c]">*</span>
             </label>
             <textarea
@@ -408,11 +365,7 @@ export function RegistrationForm({
               onChange={(e) => onFieldChange('address', e.target.value)}
               className={`${INPUT_CLASS_BASE} min-h-[92px] resize-y ${inputBorderClass('address')}`}
             />
-            {errors.address && (
-              <p role="alert" className="m-0 text-[13.5px] font-medium text-[#b91c1c]">
-                {errors.address}
-              </p>
-            )}
+            {renderFieldError('address')}
           </div>
         </div>
       </section>
@@ -420,17 +373,17 @@ export function RegistrationForm({
       {/* Section 3: Educational Qualification */}
       <section
         aria-labelledby="sec-education"
-        className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
+        className="rounded-xl border border-[#dfd6ec] bg-white p-4 shadow-[0_4px_18px_rgba(36,7,91,0.06)] sm:p-6"
       >
         <h2
           id="sec-education"
-          className="mb-4 border-b-2 border-slate-200 pb-2.5 text-lg font-bold text-[#0b4f8a]"
+          className="mb-4 border-b-2 border-[#ebe4f7] pb-2.5 text-lg font-bold text-[#3b0f8c]"
         >
           Educational Qualification
         </h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5 sm:col-span-2">
-            <span className="text-[15px] font-semibold text-[#102438]">
+            <span className="text-[15px] font-semibold text-[#1a1236]">
               Qualification <span className="text-[#b91c1c]">*</span>
             </span>
             <div role="radiogroup" aria-label="Qualification" className="flex flex-wrap gap-2.5">
@@ -443,8 +396,8 @@ export function RegistrationForm({
                       errors.qualification
                         ? 'border-[#b91c1c] bg-[#fef2f2]'
                         : checked
-                          ? 'border-[#0b4f8a] bg-[#eef5fc] font-semibold text-[#083b68]'
-                          : 'border-[#cbd5e1] bg-white font-medium text-[#102438]'
+                          ? 'border-[#3b0f8c] bg-[#f4effd] font-semibold text-[#2a0968]'
+                          : 'border-[#cec3e0] bg-white font-medium text-[#1a1236]'
                     }`}
                   >
                     <input
@@ -453,23 +406,19 @@ export function RegistrationForm({
                       value={opt.value}
                       checked={checked}
                       onChange={() => onQualificationChange(opt.value)}
-                      className="h-[18px] w-[18px] accent-[#0b4f8a]"
+                      className="h-[18px] w-[18px] accent-[#3b0f8c]"
                     />
                     <span>{opt.label}</span>
                   </label>
                 );
               })}
             </div>
-            {errors.qualification && (
-              <p role="alert" className="m-0 text-[13.5px] font-medium text-[#b91c1c]">
-                {errors.qualification}
-              </p>
-            )}
+            {renderFieldError('qualification')}
           </div>
 
           {selectedQual && (
             <div className="flex flex-col gap-1.5 sm:col-span-2">
-              <label htmlFor="streamTrade" className="text-[15px] font-semibold text-[#102438]">
+              <label htmlFor="streamTrade" className="text-[15px] font-semibold text-[#1a1236]">
                 Stream / Trade / Degree <span className="text-[#b91c1c]">*</span>
               </label>
               <select
@@ -487,17 +436,13 @@ export function RegistrationForm({
                   </option>
                 ))}
               </select>
-              {errors.streamTrade && (
-                <p role="alert" className="m-0 text-[13.5px] font-medium text-[#b91c1c]">
-                  {errors.streamTrade}
-                </p>
-              )}
+              {renderFieldError('streamTrade')}
             </div>
           )}
 
           {selectedQual && formData.streamTrade === 'Other' && (
             <div className="flex flex-col gap-1.5 sm:col-span-2">
-              <label htmlFor="otherDetails" className="text-[15px] font-semibold text-[#102438]">
+              <label htmlFor="otherDetails" className="text-[15px] font-semibold text-[#1a1236]">
                 {otherLabel} <span className="text-[#b91c1c]">*</span>
               </label>
               <input
@@ -511,17 +456,13 @@ export function RegistrationForm({
                 onChange={(e) => onFieldChange('otherDetails', e.target.value)}
                 className={`${INPUT_CLASS_BASE} ${inputBorderClass('otherDetails')}`}
               />
-              {errors.otherDetails && (
-                <p role="alert" className="m-0 text-[13.5px] font-medium text-[#b91c1c]">
-                  {errors.otherDetails}
-                </p>
-              )}
+              {renderFieldError('otherDetails')}
             </div>
           )}
 
           {selectedQual === 'ITI' && (
             <div className="flex flex-col gap-1.5 sm:col-span-2">
-              <label htmlFor="institutionName" className="text-[15px] font-semibold text-[#102438]">
+              <label htmlFor="institutionName" className="text-[15px] font-semibold text-[#1a1236]">
                 {institutionLabel} <span className="text-[#b91c1c]">*</span>
               </label>
               <select
@@ -539,17 +480,13 @@ export function RegistrationForm({
                   </option>
                 ))}
               </select>
-              {errors.institutionName && (
-                <p role="alert" className="m-0 text-[13.5px] font-medium text-[#b91c1c]">
-                  {errors.institutionName}
-                </p>
-              )}
+              {renderFieldError('institutionName')}
             </div>
           )}
 
           {selectedQual === 'ITI' && formData.institutionName === 'Other' && (
             <div className="flex flex-col gap-1.5 sm:col-span-2">
-              <label htmlFor="otherInstitutionName" className="text-[15px] font-semibold text-[#102438]">
+              <label htmlFor="otherInstitutionName" className="text-[15px] font-semibold text-[#1a1236]">
                 Please specify your ITI name <span className="text-[#b91c1c]">*</span>
               </label>
               <input
@@ -563,17 +500,13 @@ export function RegistrationForm({
                 onChange={(e) => onFieldChange('otherInstitutionName', e.target.value)}
                 className={`${INPUT_CLASS_BASE} ${inputBorderClass('otherInstitutionName')}`}
               />
-              {errors.otherInstitutionName && (
-                <p role="alert" className="m-0 text-[13.5px] font-medium text-[#b91c1c]">
-                  {errors.otherInstitutionName}
-                </p>
-              )}
+              {renderFieldError('otherInstitutionName')}
             </div>
           )}
 
           {selectedQual && selectedQual !== 'ITI' && (
             <div className="flex flex-col gap-1.5 sm:col-span-2">
-              <label htmlFor="institutionName" className="text-[15px] font-semibold text-[#102438]">
+              <label htmlFor="institutionName" className="text-[15px] font-semibold text-[#1a1236]">
                 {institutionLabel} <span className="text-[#b91c1c]">*</span>
               </label>
               <input
@@ -587,16 +520,12 @@ export function RegistrationForm({
                 onChange={(e) => onFieldChange('institutionName', e.target.value)}
                 className={`${INPUT_CLASS_BASE} ${inputBorderClass('institutionName')}`}
               />
-              {errors.institutionName && (
-                <p role="alert" className="m-0 text-[13.5px] font-medium text-[#b91c1c]">
-                  {errors.institutionName}
-                </p>
-              )}
+              {renderFieldError('institutionName')}
             </div>
           )}
 
           <div className="flex flex-col gap-1.5 sm:col-span-2">
-            <label htmlFor="passoutYear" className="text-[15px] font-semibold text-[#102438]">
+            <label htmlFor="passoutYear" className="text-[15px] font-semibold text-[#1a1236]">
               Passout Year <span className="text-[#b91c1c]">*</span>
             </label>
             <select
@@ -614,11 +543,7 @@ export function RegistrationForm({
                 </option>
               ))}
             </select>
-            {errors.passoutYear && (
-              <p role="alert" className="m-0 text-[13.5px] font-medium text-[#b91c1c]">
-                {errors.passoutYear}
-              </p>
-            )}
+            {renderFieldError('passoutYear')}
           </div>
         </div>
       </section>
@@ -626,17 +551,17 @@ export function RegistrationForm({
       {/* Section 4: Work Experience */}
       <section
         aria-labelledby="sec-experience"
-        className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
+        className="rounded-xl border border-[#dfd6ec] bg-white p-4 shadow-[0_4px_18px_rgba(36,7,91,0.06)] sm:p-6"
       >
         <h2
           id="sec-experience"
-          className="mb-4 border-b-2 border-slate-200 pb-2.5 text-lg font-bold text-[#0b4f8a]"
+          className="mb-4 border-b-2 border-[#ebe4f7] pb-2.5 text-lg font-bold text-[#3b0f8c]"
         >
           Work Experience
         </h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5 sm:col-span-2">
-            <span className="text-[15px] font-semibold text-[#102438]">
+            <span className="text-[15px] font-semibold text-[#1a1236]">
               Experience Status <span className="text-[#b91c1c]">*</span>
             </span>
             <div role="radiogroup" aria-label="Experience Status" className="flex flex-wrap gap-2.5">
@@ -649,8 +574,8 @@ export function RegistrationForm({
                       errors.experienceStatus
                         ? 'border-[#b91c1c] bg-[#fef2f2]'
                         : checked
-                          ? 'border-[#0b4f8a] bg-[#eef5fc] font-semibold text-[#083b68]'
-                          : 'border-[#cbd5e1] bg-white font-medium text-[#102438]'
+                          ? 'border-[#3b0f8c] bg-[#f4effd] font-semibold text-[#2a0968]'
+                          : 'border-[#cec3e0] bg-white font-medium text-[#1a1236]'
                     }`}
                   >
                     <input
@@ -659,23 +584,19 @@ export function RegistrationForm({
                       value={opt.value}
                       checked={checked}
                       onChange={() => onExperienceStatusChange(opt.value)}
-                      className="h-[18px] w-[18px] accent-[#0b4f8a]"
+                      className="h-[18px] w-[18px] accent-[#3b0f8c]"
                     />
                     <span>{opt.label}</span>
                   </label>
                 );
               })}
             </div>
-            {errors.experienceStatus && (
-              <p role="alert" className="m-0 text-[13.5px] font-medium text-[#b91c1c]">
-                {errors.experienceStatus}
-              </p>
-            )}
+            {renderFieldError('experienceStatus')}
           </div>
 
           {formData.experienceStatus === 'Experienced' && (
             <div className="flex flex-col gap-1.5 sm:col-span-2">
-              <label htmlFor="experienceYears" className="text-[15px] font-semibold text-[#102438]">
+              <label htmlFor="experienceYears" className="text-[15px] font-semibold text-[#1a1236]">
                 Years of Experience <span className="text-[#b91c1c]">*</span>
               </label>
               <select
@@ -693,11 +614,7 @@ export function RegistrationForm({
                   </option>
                 ))}
               </select>
-              {errors.experienceYears && (
-                <p role="alert" className="m-0 text-[13.5px] font-medium text-[#b91c1c]">
-                  {errors.experienceYears}
-                </p>
-              )}
+              {renderFieldError('experienceYears')}
             </div>
           )}
         </div>
@@ -708,7 +625,7 @@ export function RegistrationForm({
         type="text"
         name="website"
         id="website"
-        style={{ display: 'none' }}
+        className="hidden"
         tabIndex={-1}
         autoComplete="off"
         aria-hidden="true"
@@ -720,7 +637,7 @@ export function RegistrationForm({
         <button
           type="submit"
           disabled={submitting}
-          className="min-h-[48px] w-full cursor-pointer rounded-xl bg-[#0b4f8a] px-5 py-3 text-base font-bold text-white shadow-sm transition hover:bg-[#083b68] disabled:cursor-not-allowed disabled:opacity-75"
+          className="min-h-[48px] w-full cursor-pointer rounded-xl bg-gradient-to-r from-[#3b0f8c] to-[#5517a6] px-5 py-3 text-base font-bold text-white shadow-[0_6px_18px_rgba(59,15,140,0.28)] transition hover:from-[#2c0a6e] hover:to-[#431088] disabled:cursor-not-allowed disabled:opacity-75"
         >
           {submitting ? submitLabel || 'कृपया प्रतीक्षा करें...' : 'Submit'}
         </button>

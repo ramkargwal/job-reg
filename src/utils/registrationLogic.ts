@@ -1,14 +1,9 @@
-import { EVENT_CONFIG } from '../../event/eventConfig';
-
 export interface OptionItem {
   label: string;
   value: string;
 }
 
 export type QualificationKey = '10th' | '12th' | 'ITI' | 'Diploma' | 'Graduation';
-
-// Controlled from event/eventConfig.ts (AADHAAR_REQUIRED)
-export const AADHAAR_REQUIRED = EVENT_CONFIG.aadhaarRequired;
 
 export const SHEET_HEADERS = [
   'Serial_No',
@@ -19,7 +14,6 @@ export const SHEET_HEADERS = [
   'DOB',
   'Gender',
   'Category',
-  'Aadhaar_No',
   'Mobile_No',
   'Email_ID',
   'Full_Address',
@@ -270,30 +264,6 @@ export const EXPERIENCE_YEARS_OPTIONS: string[] = [
   'More than 10 Years',
 ];
 
-export const VERHOEFF_D: number[][] = [
-  [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
-  [1, 2, 3, 4, 0, 6, 7, 8, 9, 5],
-  [2, 3, 4, 0, 1, 7, 8, 9, 5, 6],
-  [3, 4, 0, 1, 2, 8, 9, 5, 6, 7],
-  [4, 0, 1, 2, 3, 9, 5, 6, 7, 8],
-  [5, 9, 8, 7, 6, 0, 4, 3, 2, 1],
-  [6, 5, 9, 8, 7, 1, 0, 4, 3, 2],
-  [7, 6, 5, 9, 8, 2, 1, 0, 4, 3],
-  [8, 7, 6, 5, 9, 3, 2, 1, 0, 4],
-  [9, 8, 7, 6, 5, 4, 3, 2, 1, 0],
-];
-
-export const VERHOEFF_P: number[][] = [
-  [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
-  [1, 5, 7, 6, 2, 8, 3, 0, 9, 4],
-  [5, 8, 0, 3, 7, 9, 6, 1, 4, 2],
-  [8, 9, 1, 6, 0, 4, 3, 5, 2, 7],
-  [9, 4, 5, 3, 1, 2, 6, 8, 7, 0],
-  [4, 2, 8, 6, 5, 7, 3, 9, 0, 1],
-  [2, 7, 9, 3, 8, 0, 6, 4, 1, 5],
-  [7, 0, 4, 6, 9, 1, 3, 2, 5, 8],
-];
-
 export const MIN_AGE_YEARS = 14;
 export const NAME_MIN_LENGTH = 2;
 export const NAME_MAX_LENGTH = 60;
@@ -388,16 +358,6 @@ export function calculateAgeYears(dobISO: string, todayISO: string): number {
   return age;
 }
 
-export function validateVerhoeff(num: string): boolean {
-  if (!/^[2-9]\d{11}$/.test(num)) return false;
-  let c = 0;
-  for (let i = 0; i < num.length; i++) {
-    const digit = Number(num[num.length - 1 - i]);
-    c = VERHOEFF_D[c][VERHOEFF_P[i % 8][digit]];
-  }
-  return c === 0;
-}
-
 export function normalizeMobile(raw: string): string {
   const digits = String(raw || '').replace(/\D/g, '');
   if (digits.length === 12 && digits.startsWith('91')) {
@@ -433,7 +393,6 @@ export interface RegistrationFormData {
   dob: string;
   gender: string;
   category: string;
-  aadhaar: string;
   mobile: string;
   email: string;
   address: string;
@@ -460,7 +419,6 @@ export function createEmptyFormData(): RegistrationFormData {
     dob: '',
     gender: '',
     category: '',
-    aadhaar: '',
     mobile: '',
     email: '',
     address: '',
@@ -485,7 +443,7 @@ export function getTodayISODate(referenceDate: Date = new Date()): string {
   return `${y}-${m}-${d}`;
 }
 
-export type LiveValidatedFieldKey = 'candidateName' | 'fatherName' | 'dob' | 'aadhaar' | 'mobile' | 'email';
+export type LiveValidatedFieldKey = 'candidateName' | 'fatherName' | 'dob' | 'mobile' | 'email';
 
 export interface FieldFeedback {
   tone: 'valid' | 'error';
@@ -495,9 +453,8 @@ export interface FieldFeedback {
 export function getLiveFieldFeedback(
   field: LiveValidatedFieldKey,
   value: string,
-  options: { aadhaarRequired?: boolean; todayISO?: string; isBlur?: boolean } = {},
+  options: { todayISO?: string; isBlur?: boolean } = {},
 ): FieldFeedback | null {
-  const aadhaarRequired = options.aadhaarRequired ?? AADHAAR_REQUIRED;
   const todayISO = options.todayISO ?? getTodayISODate();
   const isBlur = options.isBlur ?? false;
   const trimmed = value.trim();
@@ -537,29 +494,6 @@ export function getLiveFieldFeedback(
     return { tone: 'valid', message: `Valid age (${age} years).` };
   }
 
-  if (field === 'aadhaar') {
-    const digits = value.replace(/\D/g, '');
-    if (!digits) {
-      return aadhaarRequired && isBlur
-        ? { tone: 'error', message: 'Please enter your 12-digit Aadhaar number.' }
-        : null;
-    }
-    if (digits.length === 12) {
-      return validateVerhoeff(digits)
-        ? { tone: 'valid', message: 'Valid 12-digit Aadhaar number.' }
-        : { tone: 'error', message: 'Invalid Aadhaar number. Please check all 12 digits.' };
-    }
-    if (!/^[2-9]/.test(digits) || isBlur) {
-      return {
-        tone: 'error',
-        message: !/^[2-9]/.test(digits)
-          ? 'Invalid Aadhaar number. Please check all 12 digits.'
-          : 'Aadhaar number must be exactly 12 digits.',
-      };
-    }
-    return null;
-  }
-
   if (field === 'mobile') {
     const clean = normalizeMobile(value);
     if (!clean) {
@@ -594,10 +528,9 @@ export function getLiveFieldFeedback(
 
 export function validateFormData(
   data: RegistrationFormData,
-  options: { aadhaarRequired?: boolean; todayISO?: string } = {},
+  options: { todayISO?: string } = {},
 ): FormErrors {
   const errors: FormErrors = {};
-  const aadhaarRequired = options.aadhaarRequired ?? AADHAAR_REQUIRED;
   const todayISO = options.todayISO ?? getTodayISODate();
 
   const candidateNameErr = validateNameField(data.candidateName, 'candidate');
@@ -627,18 +560,6 @@ export function validateFormData(
 
   if (!ALLOWED_CATEGORY_SET.has(data.category)) {
     errors.category = 'Please select your category.';
-  }
-
-  const aadhaarTrimmed = data.aadhaar.trim();
-  const aadhaarClean = aadhaarTrimmed.replace(/\D/g, '');
-  if (aadhaarRequired && !aadhaarClean) {
-    errors.aadhaar = 'Please enter your 12-digit Aadhaar number.';
-  } else if (aadhaarTrimmed !== '') {
-    if (!/^\d{12}$/.test(aadhaarTrimmed)) {
-      errors.aadhaar = 'Aadhaar number must be exactly 12 digits.';
-    } else if (!validateVerhoeff(aadhaarTrimmed)) {
-      errors.aadhaar = 'Invalid Aadhaar number. Please check all 12 digits.';
-    }
   }
 
   const cleanMobile = normalizeMobile(data.mobile);
@@ -712,8 +633,9 @@ export function validateFormData(
   }
 
   const yearNum = Number(data.passoutYear);
-  const refYear = isValidISODate(todayISO) ? Number(todayISO.slice(0, 4)) : new Date().getFullYear();
-  const maxPassoutYear = Math.max(PASSOUT_YEAR_MAX_FLOOR, refYear + 1);
+  const maxPassoutYear = getMaxPassoutYear(
+    isValidISODate(todayISO) ? new Date(Number(todayISO.slice(0, 4)), 0, 1) : new Date(),
+  );
   if (
     !data.passoutYear ||
     !/^\d{4}$/.test(data.passoutYear) ||
@@ -761,7 +683,7 @@ export interface SubmissionResult {
   };
 }
 
-export const REQUEST_TIMEOUT_MS = 25000;
+export const REQUEST_TIMEOUT_MS = 35000;
 export const STATUS_CHECK_TIMEOUT_MS = 8000;
 export const MAX_SUBMIT_RETRIES = 3;
 
@@ -827,7 +749,6 @@ export function buildSubmissionPayload(formData: RegistrationFormData): Record<s
     dob: formData.dob.trim(),
     gender: formData.gender.trim(),
     category: formData.category.trim(),
-    aadhaar: formData.aadhaar.trim(),
     mobile: normalizeMobile(formData.mobile),
     email: formData.email.trim(),
     address: formData.address.trim(),

@@ -161,15 +161,20 @@ export function renderSlipToCanvas(options: SlipImageOptions): HTMLCanvasElement
   if (!ctx) throw new Error('Canvas 2D context unavailable');
   ctx.scale(scale, scale);
 
-  // Page backdrop
-  ctx.fillStyle = '#f3f6fb';
+  // Soft poster-inspired page backdrop
+  const bgGrad = ctx.createLinearGradient(0, 0, width, height);
+  bgGrad.addColorStop(0, '#fffdf0');
+  bgGrad.addColorStop(0.42, '#f5f3ff');
+  bgGrad.addColorStop(0.74, '#eefaf4');
+  bgGrad.addColorStop(1, '#fff3ec');
+  ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, width, height);
 
-  // Outer card with subtle shadow
+  // Outer card with subtle royal-purple shadow
   const cardY = 56;
   const cardH = height - 112;
   ctx.save();
-  ctx.shadowColor = 'rgba(7, 44, 86, 0.14)';
+  ctx.shadowColor = 'rgba(36, 7, 91, 0.16)';
   ctx.shadowBlur = 32;
   ctx.shadowOffsetY = 12;
   drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 24);
@@ -178,7 +183,7 @@ export function renderSlipToCanvas(options: SlipImageOptions): HTMLCanvasElement
   ctx.restore();
 
   drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 24);
-  ctx.strokeStyle = '#dbe4ee';
+  ctx.strokeStyle = '#dfd6ec';
   ctx.lineWidth = 2;
   ctx.stroke();
 
@@ -187,26 +192,34 @@ export function renderSlipToCanvas(options: SlipImageOptions): HTMLCanvasElement
   drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 24);
   ctx.clip();
 
-  // Royal navy gradient header
+  // Royal purple-indigo gradient header
   const headerGrad = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY + headerH);
-  headerGrad.addColorStop(0, '#072c56');
-  headerGrad.addColorStop(0.5, '#0c467e');
-  headerGrad.addColorStop(1, '#093664');
+  headerGrad.addColorStop(0, '#24075b');
+  headerGrad.addColorStop(0.5, '#3b0f8c');
+  headerGrad.addColorStop(1, '#56199f');
   ctx.fillStyle = headerGrad;
   ctx.fillRect(cardX, cardY, cardW, headerH);
 
-  // Flush antique-gold hairline at top edge
-  const goldGrad = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY);
-  goldGrad.addColorStop(0, '#b88935');
-  goldGrad.addColorStop(0.5, '#e6c373');
-  goldGrad.addColorStop(1, '#b88935');
-  ctx.fillStyle = goldGrad;
-  ctx.fillRect(cardX, cardY, cardW, 6);
+  // Flush saffron-gold-crimson festive ribbon at top edge
+  const ribbonGrad = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY);
+  ribbonGrad.addColorStop(0, '#f26b1d');
+  ribbonGrad.addColorStop(0.5, '#f6c945');
+  ribbonGrad.addColorStop(1, '#c4121a');
+  ctx.fillStyle = ribbonGrad;
+  ctx.fillRect(cardX, cardY, cardW, 7);
+
+  // Thin emerald bottom edge echoing poster footer bar
+  const greenTrimGrad = ctx.createLinearGradient(cardX, cardY + headerH - 5, cardX + cardW, cardY + headerH - 5);
+  greenTrimGrad.addColorStop(0, '#0f8f3a');
+  greenTrimGrad.addColorStop(0.5, '#1ea84d');
+  greenTrimGrad.addColorStop(1, '#0f8f3a');
+  ctx.fillStyle = greenTrimGrad;
+  ctx.fillRect(cardX, cardY + headerH - 5, cardW, 5);
 
   // Institute name
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#dce8f5';
+  ctx.fillStyle = '#efe7ff';
   ctx.font = `600 20px ${fontFamily}`;
   ctx.fillText(options.instituteName.toUpperCase(), width / 2, cardY + 56);
 
@@ -220,13 +233,13 @@ export function renderSlipToCanvas(options: SlipImageOptions): HTMLCanvasElement
 
   // Gold-flanked event date
   const dateY = titleStartY + titleLines.length * titleLineHeight + 18;
-  ctx.fillStyle = '#f6dfa4';
+  ctx.fillStyle = '#fde08d';
   ctx.font = `600 22px ${fontFamily}`;
   const dateText = options.eventDate.trim();
   const dateWidth = ctx.measureText(dateText).width;
   ctx.fillText(dateText, width / 2, dateY);
 
-  ctx.strokeStyle = 'rgba(212, 166, 74, 0.65)';
+  ctx.strokeStyle = 'rgba(246, 201, 69, 0.72)';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(width / 2 - dateWidth / 2 - 58, dateY);
@@ -247,11 +260,11 @@ export function renderSlipToCanvas(options: SlipImageOptions): HTMLCanvasElement
   drawRoundedRect(ctx, innerX, bannerY, innerW, bannerH, 14);
   ctx.fillStyle = '#ecfdf5';
   ctx.fill();
-  ctx.strokeStyle = '#15803d';
+  ctx.strokeStyle = '#0f8f3a';
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  ctx.fillStyle = '#14532d';
+  ctx.fillStyle = '#0c4f24';
   ctx.font = `700 26px ${fontFamily}`;
   ctx.fillText('Registration Successful!', width / 2, bannerY + bannerH / 2 + 1);
 
@@ -259,17 +272,17 @@ export function renderSlipToCanvas(options: SlipImageOptions): HTMLCanvasElement
   const idBoxY = bannerY + bannerH + 24;
   const idBoxH = 140;
   drawRoundedRect(ctx, innerX, idBoxY, innerW, idBoxH, 18);
-  ctx.fillStyle = '#f8fafc';
+  ctx.fillStyle = '#f8f5fe';
   ctx.fill();
-  ctx.strokeStyle = 'rgba(11, 79, 138, 0.28)';
+  ctx.strokeStyle = 'rgba(59, 15, 140, 0.28)';
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  ctx.fillStyle = '#4b6075';
+  ctx.fillStyle = '#54466c';
   ctx.font = `600 19px ${fontFamily}`;
   ctx.fillText('Registration ID', width / 2, idBoxY + 42);
 
-  ctx.fillStyle = '#0b4f8a';
+  ctx.fillStyle = '#3b0f8c';
   ctx.font = `800 56px ${fontFamily}`;
   ctx.fillText(options.registrationId || '', width / 2, idBoxY + 96);
 
@@ -282,7 +295,7 @@ export function renderSlipToCanvas(options: SlipImageOptions): HTMLCanvasElement
     drawRoundedRect(ctx, innerX, detailsY, innerW, detailsH, 16);
     ctx.fillStyle = '#ffffff';
     ctx.fill();
-    ctx.strokeStyle = '#cbd5e1';
+    ctx.strokeStyle = '#dfd6ec';
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
@@ -290,13 +303,13 @@ export function renderSlipToCanvas(options: SlipImageOptions): HTMLCanvasElement
     ctx.save();
     drawRoundedRect(ctx, innerX, detailsY, innerW, detailsH, 16);
     ctx.clip();
-    ctx.fillStyle = '#eef4fa';
+    ctx.fillStyle = '#f4effd';
     ctx.fillRect(innerX, detailsY, innerW, detailHeaderH);
     ctx.restore();
 
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#0b4f8a';
+    ctx.fillStyle = '#3b0f8c';
     ctx.font = `700 17px ${fontFamily}`;
     ctx.fillText('CANDIDATE DETAILS', innerX + 24, detailsY + detailHeaderH / 2 + 1);
 
@@ -304,7 +317,7 @@ export function renderSlipToCanvas(options: SlipImageOptions): HTMLCanvasElement
     for (let i = 0; i < measuredDetails.length; i++) {
       const row = measuredDetails[i];
       if (i > 0) {
-        ctx.strokeStyle = '#e2e8f0';
+        ctx.strokeStyle = '#ebe4f7';
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(innerX + 24, rowY);
@@ -313,11 +326,11 @@ export function renderSlipToCanvas(options: SlipImageOptions): HTMLCanvasElement
       }
 
       const firstLineCenterY = rowY + (row.rowH - (row.lines.length - 1) * detailLineH) / 2;
-      ctx.fillStyle = '#4b6075';
+      ctx.fillStyle = '#54466c';
       ctx.font = `600 18.5px ${fontFamily}`;
       ctx.fillText(row.label, innerX + 24, firstLineCenterY);
 
-      ctx.fillStyle = '#102438';
+      ctx.fillStyle = '#1a1236';
       ctx.font = `700 20px ${fontFamily}`;
       row.lines.forEach((line, lineIdx) => {
         ctx.fillText(line, innerX + 24 + labelColW + 16, firstLineCenterY + lineIdx * detailLineH);
@@ -332,7 +345,7 @@ export function renderSlipToCanvas(options: SlipImageOptions): HTMLCanvasElement
   // Subtle footer line
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#64748b';
+  ctx.fillStyle = '#6b5d82';
   ctx.font = `500 16px ${fontFamily}`;
   ctx.fillText(`${options.instituteName}  ·  ${options.eventDate}`, width / 2, footerAnchorY + 34);
 

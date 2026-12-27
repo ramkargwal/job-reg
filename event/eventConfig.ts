@@ -27,7 +27,6 @@ const SCRIPT_URL =
 
 const INSTITUTE_NAME = 'Government ITI Hansi';
 const REG_PREFIX = 'R';
-const AADHAAR_REQUIRED = false;   // Aadhaar अनिवार्य करने के लिए true करें
 const REGISTRATION_OPEN = true;   // फ़ॉर्म बंद करने के लिए false करें
 const REGISTRATION_CLOSED_MESSAGE =
   'Online registration for this event is now closed. Please check back for upcoming events.';
@@ -47,8 +46,6 @@ export interface EventConfig {
   regPrefix: string;
   /** Google Apps Script Web App /exec URL for this event's Google Sheet */
   scriptUrl: string;
-  /** Set to true to make the 12-digit Aadhaar field mandatory */
-  aadhaarRequired: boolean;
   /** Set to false to close registrations and hide the form immediately */
   registrationOpen: boolean;
   /** Message shown to candidates when registrations are closed */
@@ -61,7 +58,6 @@ export const EVENT_CONFIG: EventConfig = {
   eventDate: EVENT_DATE,
   regPrefix: REG_PREFIX,
   scriptUrl: SCRIPT_URL,
-  aadhaarRequired: AADHAAR_REQUIRED,
   registrationOpen: REGISTRATION_OPEN,
   registrationClosedMessage: REGISTRATION_CLOSED_MESSAGE,
 };

@@ -8,7 +8,7 @@
 
 | फ़ाइल का नाम | उपयोग |
 | --- | --- |
-| `event/eventConfig.ts` | **मुख्य Control File (सिर्फ़ यहीं बदलना है)** — Institute का नाम, Event का नाम, Date, Aadhaar requirement, Registration Open/Close status और Google Sheet का `/exec` URL यहीं से बदलते हैं। |
+| `event/eventConfig.ts` | **मुख्य Control File (सिर्फ़ यहीं बदलना है)** — Institute का नाम, Event का नाम, Date, Registration Open/Close status और Google Sheet का `/exec` URL यहीं से बदलते हैं। |
 | `event/Code.gs` | **Google Sheets Backend Script** — डेटा Save करने, पहले सबमिट पर शीट को अपने-आप सेटअप (`setupSheet()`) करने, Registration ID (`R0001`, `R0002`...) बनाने और Form को तुरंत बंद/चालू (`closeRegistration` / `openRegistration`) करने का कोड। |
 | `index.html` | **Link Preview / Meta Tags (अपने-आप सिंक)** — बिल्ड के समय `event/eventConfig.ts` से WhatsApp/Facebook पर दिखने वाला Title/Description अपने-आप अपडेट हो जाता है। |
 
@@ -52,7 +52,7 @@
 
 ---
 
-## 3. Event का नाम, Date और Aadhaar Setting कैसे बदलें?
+## 3. Event का नाम और Date कैसे बदलें?
 
 जब सिर्फ़ नाम, तारीख या संदेश बदलना हो (और **उसी** Google Sheet का उपयोग करना हो), तो नीचे दी गई जगहों पर अपडेट करें:
 
@@ -69,7 +69,7 @@ const EVENT_DATE = '28 December 2026';
 const SCRIPT_URL = 'https://script.google.com/macros/s/YOUR_EXEC_URL/exec';
 ```
 
-*(आमतौर पर न बदलने वाली सेटिंग्स जैसे `INSTITUTE_NAME`, `REG_PREFIX`, `AADHAAR_REQUIRED`, `REGISTRATION_OPEN` और `REGISTRATION_CLOSED_MESSAGE` ठीक इनके नीचे अलग से साफ़ दी गई हैं।)*
+*(आमतौर पर न बदलने वाली सेटिंग्स जैसे `INSTITUTE_NAME`, `REG_PREFIX`, `REGISTRATION_OPEN` और `REGISTRATION_CLOSED_MESSAGE` ठीक इनके नीचे अलग से साफ़ दी गई हैं।)*
 
 - **लंबे नाम की सुविधा:** अगर `EVENT_NAME` 26 characters से लंबा है (जैसे `Pradhan Mantri National Apprenticeship Mela`), तो Header का फ़ॉन्ट साइज़ अपने-आप छोटा होकर सुंदर सेट हो जाता है।
 
@@ -77,7 +77,7 @@ const SCRIPT_URL = 'https://script.google.com/macros/s/YOUR_EXEC_URL/exec';
 
 नए Event के लिए **`Code.gs` में नाम या डेट बदलने की कोई ज़रूरत नहीं है** — बस पूरा कोड सीधा Copy → Paste → Deploy कर दें। `/exec` URL खोलने पर अपने-आप `"Registration API is active. Status: OPEN"` (या बंद होने पर `CLOSED`) दिखेगा।
 
-*(केवल तभी **Save → Deploy → Manage deployments → Edit → New version → Deploy** करें जब आपने `Code.gs` का कोड या `AADHAAR_REQUIRED` / `REGISTRATION_CLOSED_MESSAGE` बदला हो।)*
+*(केवल तभी **Save → Deploy → Manage deployments → Edit → New version → Deploy** करें जब आपने `Code.gs` का कोड या `REGISTRATION_CLOSED_MESSAGE` बदला हो।)*
 
 ### (C) `index.html` (WhatsApp / Facebook Link Preview — अपने-आप अपडेट)
 
@@ -92,7 +92,7 @@ const SCRIPT_URL = 'https://script.google.com/macros/s/YOUR_EXEC_URL/exec';
 ### Step 1: नई Google Sheet बनाएं, `Code.gs` पेस्ट करें और Deploy करें
 1. Google Sheets में एक **Blank Spreadsheet** बनाएं और उसे नया नाम दें (जैसे: `ITI Hansi - Apprenticeship Mela - Jan 2027`)। *(नीचे वाली टैब का नाम `Sheet1` ही रहने दें।)*
 2. **Extensions → Apps Script** खोलें, पुराना कोड हटाकर **`event/Code.gs`** का पूरा कोड **सीधा Copy-Paste** करें और **Save** (`Ctrl+S`) करें। *(इसमें एक भी लाइन बदलने की ज़रूरत नहीं है!)*
-3. **`setupSheet()` अलग से Run करने की ज़रूरत नहीं है** — पहला फ़ॉर्म सबमिट होते ही `Code.gs` अपने-आप **21 हेडिंग, 3,000 rows और `@` plain-text फ़ॉर्मेट** बना देगा।
+3. **`setupSheet()` अलग से Run करने की ज़रूरत नहीं है** — पहला फ़ॉर्म सबमिट होते ही `Code.gs` अपने-आप **20 हेडिंग, 3,000 rows और `@` plain-text फ़ॉर्मेट** बना देगा।
 4. ऊपर **Deploy → New deployment → Web app** चुनें, **Execute as:** **`Me`** और **Who has access:** **`Anyone`** रखकर **Deploy** करें *(पहली बार Permission माँगे तो Allow करें)* और मिला हुआ **`.../exec`** URL कॉपी कर लें।
 
 ### Step 2: केवल `event/eventConfig.ts` अपडेट करें
@@ -105,7 +105,7 @@ const SCRIPT_URL = 'https://script.google.com/macros/s/YOUR_EXEC_URL/exec';
 ### Step 3: GitHub पर Publish करें और 1 टेस्ट एंट्री करें
 1. बदलाव **`main`** branch में **Commit & Push** करें (1–2 मिनट में GitHub Pages पर लाइव हो जाएगा)।
 2. लाइव साइट खोलकर `Ctrl+Shift+R` करें और **1 Test Registration** भरकर Submit करें:
-   - इसी पहले सबमिट से नई Google Sheet में अपने-आप **21 हेडिंग + 3,000 rows + `@` फ़ॉर्मेट** तैयार हो जाएंगे।
+   - इसी पहले सबमिट से नई Google Sheet में अपने-आप **20 हेडिंग + 3,000 rows + `@` फ़ॉर्मेट** तैयार हो जाएंगे।
    - डाउनलोड हुई PNG स्लिप में नया नाम/तारीख व कैंडिडेट की डिटेल और Sheet में नई row जाँच लें।
 3. टेस्ट row (Row 2) delete कर दें। *(अगर पहला असली नंबर **`R0001`** ही रखना हो, तो Apps Script में **`resetRegistrationCounter`** एक बार Run कर दें — वरना `R0002` से आगे चलना भी सुरक्षित है।)*
 
@@ -132,7 +132,6 @@ const SCRIPT_URL = 'https://script.google.com/macros/s/YOUR_EXEC_URL/exec';
    `SCRIPT_URL` में केवल वही URL डालें जो `/exec` पर खत्म होता है। `/dev` या Apps Script editor का URL काम नहीं करेगा।
 5. **दोनों जगह Settings Match रखें:**  
    - `event/eventConfig.ts` का `REG_PREFIX` और `event/Code.gs` का `REG_PREFIX` एक जैसा रखें।
-   - `event/eventConfig.ts` का `AADHAAR_REQUIRED` और `event/Code.gs` का `AADHAAR_REQUIRED` एक जैसा रखें।
    - `REGISTRATION_CLOSED_MESSAGE` भी चाहें तो दोनों जगह एक जैसा रखें।
 6. **`VITE_SCRIPT_URL` का ध्यान रखें:**  
    `src/App.tsx` में पहले `VITE_SCRIPT_URL` environment variable चेक होता है और उसके न होने पर `event/eventConfig.ts` का `SCRIPT_URL` उपयोग होता है। अगर GitHub या hosting में कहीं पुराना `VITE_SCRIPT_URL` सेट किया हुआ है, तो उसे हटा दें या अपडेट करें—वरना नया `SCRIPT_URL` काम नहीं करेगा।
@@ -143,7 +142,7 @@ const SCRIPT_URL = 'https://script.google.com/macros/s/YOUR_EXEC_URL/exec';
 9. **Passout Year की अधिकतम सीमा (अब अपने-आप अपडेट):**  
    `2000` से लेकर **`वर्तमान वर्ष + 1`** (न्यूनतम `2027`) तक के Passout Year अपने-आप मान्य होते हैं — इसलिए भविष्य में `Code.gs` या ऐप में साल manually बदलने की ज़रूरत नहीं है।
 10. **Plain Text Format (`@`) बचाकर रखें:**  
-    `setupSheet()` फ़ंक्शन Column F (`DOB`), Column I (`Aadhaar_No`) और Column J (`Mobile_No`) को Plain Text रखता है ताकि मोबाइल/आधार नंबर scientific format (`9.8E+09`) या Date format में खराब न हों। `setupSheet()` चलाने से `LAST_REG_NO` counter reset नहीं होता।
+    `setupSheet()` फ़ंक्शन Column F (`DOB`) और Column I (`Mobile_No`) को Plain Text रखता है ताकि मोबाइल नंबर scientific format (`9.8E+09`) या Date format में खराब न हो। `setupSheet()` चलाने से `LAST_REG_NO` counter reset नहीं होता।
 11. **पुराने Event का डेटा Backup रखें:**  
     हर Event के बाद उसकी Google Sheet का Excel/CSV download करके सुरक्षित रख लें और उसे हटाने के बजाय अगले Event के लिए हमेशा नई Sheet बनाएं।
 12. **WhatsApp/Browser Cache:**  
@@ -160,7 +159,6 @@ const SCRIPT_URL = 'https://script.google.com/macros/s/YOUR_EXEC_URL/exec';
 | नए Event में भी डेटा पुरानी Sheet में जा रहा है | `event/eventConfig.ts` अपडेट नहीं हुई या पुराना `VITE_SCRIPT_URL` सेट है | नया `/exec` URL `event/eventConfig.ts` में डालें, `VITE_SCRIPT_URL` जाँचें और GitHub पर push करें। |
 | Registration ID `R0001` के बजाय पुराने नंबर से शुरू हो रही है | पुरानी Sheet की `PropertiesService` counter में पुराना नंबर सेव है | Test/old rows हटाने के बाद Apps Script में **`resetRegistrationCounter`** चलाएं (या नई Sheet बनाएं)। |
 | WhatsApp पर लिंक भेजने पर पुराना नाम दिख रहा है | पुराना build या WhatsApp cache है | `event/eventConfig.ts` अपडेट करके GitHub push करें (बिल्ड में `index.html` अपने-आप सिंक होता है); फिर नया लिंक शेयर करें। |
-| Mobile/Aadhaar डालने पर भी Submit रोक रहा है | दोनों जगह `AADHAAR_REQUIRED` अलग है | `event/eventConfig.ts` और `event/Code.gs` में `AADHAAR_REQUIRED` एक जैसा रखें। |
 | Website पर Header का नाम/Date नहीं बदला | GitHub Pages build अभी चल रहा है या browser cache है | GitHub **Actions** में हरा टिक देखें और `Ctrl+Shift+R` करें। |
 
 ---
