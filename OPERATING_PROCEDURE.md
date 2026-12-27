@@ -10,11 +10,9 @@
 | --- | --- |
 | `event/eventConfig.ts` | **मुख्य Control File (सिर्फ़ यहीं बदलना है)** — Institute का नाम, Event का नाम, Date, Aadhaar requirement, Registration Open/Close status और Google Sheet का `/exec` URL यहीं से बदलते हैं। |
 | `event/Code.gs` | **Google Sheets Backend Script** — डेटा Save करने, पहले सबमिट पर शीट को अपने-आप सेटअप (`setupSheet()`) करने, Registration ID (`R0001`, `R0002`...) बनाने और Form को तुरंत बंद/चालू (`closeRegistration` / `openRegistration`) करने का कोड। |
-| `src/deliverables/standalone-index.html` | **वैकल्पिक Backup HTML फ़ाइल** — यदि आप GitHub/React के बजाय केवल इस एक HTML फ़ाइल को अलग से होस्ट कर रहे हैं, तभी इसे बदलें; वरना इसे छूने की ज़रूरत नहीं। |
 | `index.html` | **Link Preview / Meta Tags (अपने-आप सिंक)** — बिल्ड के समय `event/eventConfig.ts` से WhatsApp/Facebook पर दिखने वाला Title/Description अपने-आप अपडेट हो जाता है। |
 
-> **वर्तमान (Active) Live URL संदर्भ:**  
-> `https://script.google.com/macros/s/AKfycbwVepcF9W7LYt0ix7MJKw8mcbTUxJrXXnlGif4mLR-g40UNPPu9epsfRD1aDJsShILX/exec`
+> **Active Live URL:** सुरक्षा और साफ़-सफ़ाई के लिए यहाँ कोई Live URL नहीं लिखा गया है — वर्तमान URL हमेशा केवल **`event/eventConfig.ts`** में देखें।
 
 ---
 
@@ -51,7 +49,6 @@
 2. `REGISTRATION_OPEN = true` को बदलकर **`REGISTRATION_OPEN = false`** कर दें (दोबारा खोलने के लिए फिर से `true` करें)।
 3. चाहें तो `REGISTRATION_CLOSED_MESSAGE` में अपनी पसंद का संदेश लिखें।
 4. GitHub पर commit और push करें (1–2 मिनट में वेबसाइट अपडेट हो जाएगी)।
-5. यदि `src/deliverables/standalone-index.html` भी उपयोग कर रहे हैं, तो उसमें भी यही बदलाव करें।
 
 ---
 
@@ -82,11 +79,7 @@ const SCRIPT_URL = 'https://script.google.com/macros/s/YOUR_EXEC_URL/exec';
 
 *(केवल तभी **Save → Deploy → Manage deployments → Edit → New version → Deploy** करें जब आपने `Code.gs` का कोड या `AADHAAR_REQUIRED` / `REGISTRATION_CLOSED_MESSAGE` बदला हो।)*
 
-### (C) `src/deliverables/standalone-index.html` (केवल तभी, जब Standalone फ़ाइल होस्ट कर रहे हों)
-
-अगर आप GitHub Pages पर React ऐप ही इस्तेमाल कर रहे हैं, तो इसे हर बार बदलने की ज़रूरत नहीं है। केवल अलग से `standalone-index.html` चलाने पर ही इसके `EVENT_CONFIG` को अपडेट करें।
-
-### (D) `index.html` (WhatsApp / Facebook Link Preview — अपने-आप अपडेट)
+### (C) `index.html` (WhatsApp / Facebook Link Preview — अपने-आप अपडेट)
 
 अब `vite.config.ts` बिल्ड के समय `event/eventConfig.ts` से `<title>`, `description`, `og:title` और `og:description` **अपने-आप** अपडेट कर देता है — इसलिए `index.html` को अलग से एडिट करने की ज़रूरत नहीं पड़ती।
 
@@ -107,7 +100,7 @@ const SCRIPT_URL = 'https://script.google.com/macros/s/YOUR_EXEC_URL/exec';
    - `EVENT_NAME` (नया नाम)
    - `EVENT_DATE` (नई तारीख़)
    - `SCRIPT_URL` (Step 1 से कॉपी किया गया नया `/exec` URL)
-2. नीचे वाली सेटिंग्स (`REGISTRATION_OPEN = true` आदि) को छुए बिना सेव करें। *(यदि अलग से `standalone-index.html` या WhatsApp link preview के लिए `index.html` अपडेट करना हो तभी उन्हें बदलें।)*
+2. नीचे वाली सेटिंग्स (`REGISTRATION_OPEN = true` आदि) को छुए बिना सेव करें।
 
 ### Step 3: GitHub पर Publish करें और 1 टेस्ट एंट्री करें
 1. बदलाव **`main`** branch में **Commit & Push** करें (1–2 मिनट में GitHub Pages पर लाइव हो जाएगा)।
@@ -147,8 +140,8 @@ const SCRIPT_URL = 'https://script.google.com/macros/s/YOUR_EXEC_URL/exec';
    अगर Sheet में पहले से उम्मीदवार दर्ज हैं और आपने `resetRegistrationCounter()` चला दिया, तो दोबारा **`R0001`** से नंबर बनने लगेंगे और duplicate IDs हो जाएंगी।
 8. **Duplicate Mobile Number Check जानबूझकर हटाया गया है:**  
    तेज़ और सरल सबमिशन के लिए यह पोर्टल append-only तरीके से काम करता है। यदि कोई एक ही मोबाइल नंबर से दोबारा फ़ॉर्म भरता है, तो उसका पुराना डेटा overwrite नहीं होता बल्कि उसे एक नया Registration ID मिल जाता है।
-9. **Passout Year की अधिकतम सीमा (अभी `2027`):**  
-   अभी `2000` से `2027` तक के Passout Year मान्य हैं। जब **2028 या उसके बाद** का Event हो, तो `event/Code.gs` (लाइन 442), `src/utils/registrationLogic.ts` (`PASSOUT_YEARS` और `yearNum > 2027`) और `src/deliverables/standalone-index.html` (लाइन 665 और 969) में अधिकतम साल अपडेट करना न भूलें।
+9. **Passout Year की अधिकतम सीमा (अब अपने-आप अपडेट):**  
+   `2000` से लेकर **`वर्तमान वर्ष + 1`** (न्यूनतम `2027`) तक के Passout Year अपने-आप मान्य होते हैं — इसलिए भविष्य में `Code.gs` या ऐप में साल manually बदलने की ज़रूरत नहीं है।
 10. **Plain Text Format (`@`) बचाकर रखें:**  
     `setupSheet()` फ़ंक्शन Column F (`DOB`), Column I (`Aadhaar_No`) और Column J (`Mobile_No`) को Plain Text रखता है ताकि मोबाइल/आधार नंबर scientific format (`9.8E+09`) या Date format में खराब न हों। `setupSheet()` चलाने से `LAST_REG_NO` counter reset नहीं होता।
 11. **पुराने Event का डेटा Backup रखें:**  

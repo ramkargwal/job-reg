@@ -482,40 +482,7 @@ test('English label lookups return clean English text', () => {
   assert.equal(getStreamLabel('Graduation', 'B.Tech / B.E.'), 'B.Tech / B.E.');
 });
 
-test('Deliverable standalone-index.html and Code.gs parse cleanly with zero duplicate mobile matching', () => {
-  const html = fs.readFileSync('src/deliverables/standalone-index.html', 'utf8');
-  assert.ok(html.includes('कृपया प्रतीक्षा करें...'));
-  assert.ok(html.includes('आगे की प्रक्रिया के लिए कृपया नीचे से अपनी रजिस्ट्रेशन स्लिप डाउनलोड कर लें।'));
-  assert.ok(html.includes('कृपया एक ही बार रजिस्ट्रेशन करें।'));
-  assert.ok(html.includes('id="downloadSlipBtn"'));
-  assert.ok(html.includes('id="downloadNotice"'));
-  assert.ok(html.includes('Downloads या Gallery में चेक करें'));
-  assert.ok(html.includes('CANDIDATE DETAILS'));
-  assert.ok(html.includes('lastSlipDetails'));
-  assert.ok(!html.includes('duplicateModal'));
-  assert.ok(!html.includes('confirmUpdate'));
-  assert.ok(!html.includes('status === "duplicate"'));
-  assert.ok(!html.includes('slipSerialNo'));
-  assert.ok(!html.includes('slipSummaryTable'));
-  const scriptMatch = html.match(/<script>([\s\S]*?)<\/script>/);
-  assert.ok(scriptMatch, 'standalone-index.html must contain inline script');
-  assert.doesNotThrow(() => new vm.Script(scriptMatch[1], { filename: 'standalone-index.js' }));
-  assert.ok(!html.includes('no-cors'));
-  assert.ok(!html.includes('TKT-'));
-  assert.ok(!html.includes('id="percentage"'));
-  assert.ok(!html.includes('name="gender" value="Other"'));
-  const scriptUrlMatch = html.match(/scriptUrl:\s*"([^"]+)"/);
-  assert.ok(scriptUrlMatch, 'standalone-index.html must declare EVENT_CONFIG.scriptUrl');
-  const scriptUrlValue = scriptUrlMatch[1];
-  assert.ok(
-    scriptUrlValue === 'PASTE_YOUR_GOOGLE_APPS_SCRIPT_EXEC_URL_HERE' || isValidScriptUrl(scriptUrlValue),
-    'EVENT_CONFIG.scriptUrl must be the placeholder or a valid Google Apps Script /exec URL',
-  );
-  assert.ok(html.includes('const EVENT_CONFIG = {'));
-  assert.ok(html.includes('id="headerInstitute"'));
-  assert.ok(html.includes('id="headerEvent"'));
-  assert.ok(html.includes('id="headerDate"'));
-
+test('Code.gs parses cleanly with zero duplicate mobile matching', () => {
   const gs = fs.readFileSync('event/Code.gs', 'utf8');
   assert.ok(!DEVANAGARI_RE.test(gs), 'Code.gs must be 100% English');
   assert.ok(!gs.includes('existingRowIndex'));
@@ -533,39 +500,18 @@ test('Deliverable standalone-index.html and Code.gs parse cleanly with zero dupl
   assert.ok(gs.includes('function closeRegistration()'));
   assert.ok(gs.includes('function openRegistration()'));
   assert.ok(gs.includes('function resetRegistrationCounter()'));
-  assert.ok(html.includes('id="registrationClosedCard"'));
   assert.ok(!gs.includes('Sheet_Row'));
   assert.ok(!gs.includes('"Percentage"'));
   assert.ok(gs.includes('const ALLOWED_GENDER = ["Male", "Female"];'));
   assert.ok(gs.includes('const ALLOWED_CATEGORY = ["General", "OBC", "SC", "ST", "EWS"];'));
-  assert.ok(html.includes('id="state"'));
-  assert.ok(html.includes('id="districtWrap"'));
-  assert.ok(html.includes('"Hansi"'));
-  assert.ok(html.includes('id="itiName"'));
-  assert.ok(html.includes('id="otherInstitutionName"'));
-  assert.ok(html.includes('Shri Ram Pvt. ITI (Hansi)'));
   assert.ok(gs.includes('ITI_NAME_OPTIONS'));
   assert.ok(gs.includes('Shri Ram Pvt. ITI (Hansi)'));
-  assert.ok(html.includes('id="institutionName"'));
   assert.ok(gs.includes('"State"'));
   assert.ok(gs.includes('"Institution_Name"'));
   assert.ok(gs.includes('ALLOWED_STATES'));
   assert.ok(gs.includes('HARYANA_DISTRICTS'));
-  assert.ok(html.includes('<label for="category">Category <span class="req">*</span></label>'));
-  assert.ok(html.includes('<label for="email">Email ID <span class="opt">(Optional)</span></label>'));
-  assert.ok(!html.includes('VERHOEFF_INV'));
-  assert.ok(!html.includes('input[type="number"]'));
   assert.ok(!gs.includes('VERHOEFF_INV'));
-  assert.ok(html.includes('isValidISODate'));
   assert.ok(gs.includes('isValidISODate'));
-  assert.ok(html.includes('id="experienceYears"'));
-  assert.ok(html.includes('More than 10 Years'));
-  assert.ok(html.includes('function getMaxPassoutYear('));
-  assert.ok(html.includes('id="email" name="email" maxlength="100"'));
-  assert.ok(html.includes('id="address" name="address" maxlength="300"'));
-  assert.ok(html.includes('id="otherDetails" name="otherDetails" maxlength="100"'));
-  assert.ok(html.includes('id="otherInstitutionName" name="otherInstitutionName" maxlength="150"'));
-  assert.ok(html.includes('id="institutionName" name="institutionName" maxlength="150"'));
   assert.ok(gs.includes('"Experience_Status"'));
   assert.ok(gs.includes('"Experience_Years"'));
   assert.ok(gs.includes('More than 10 Years'));
@@ -1105,12 +1051,6 @@ test('name sanitization and strict validation allow dots while blocking digits, 
   assert.equal(getLiveFieldFeedback('candidateName', 'A. K. Singh', { isBlur: false })?.tone, 'valid');
   assert.equal(getLiveFieldFeedback('candidateName', 'Amit1', { isBlur: false })?.tone, 'error');
   assert.equal(getLiveFieldFeedback('fatherName', 'A..K.', { isBlur: false })?.tone, 'error');
-
-  // standalone-index.html resets name touchedFields cleanly on Fill New Form
-  const standaloneHtml = fs.readFileSync('src/deliverables/standalone-index.html', 'utf8');
-  assert.ok(standaloneHtml.includes('touchedFields.candidateName = false; touchedFields.fatherName = false;'));
-  assert.ok(!standaloneHtml.includes('status-updated'));
-  assert.ok(!standaloneHtml.includes('lastSlipStatus'));
 });
 
 test('buildSlipFilename and buildSlipDetailRows format downloaded slip details cleanly', () => {
