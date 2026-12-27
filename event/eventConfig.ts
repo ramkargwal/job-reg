@@ -18,7 +18,7 @@ const EVENT_DATE = '28 December 2026';
 
 // 3) नई Google Sheet के Apps Script से मिला /exec URL:
 const SCRIPT_URL =
-  'https://script.google.com/macros/s/AKfycbyl6CvFkCsvV-3XvkYr8ZYUMi7lgQq68h52_cKcmo94ADVYDMBM8dQf2KkNtETUMqvbOw/exec';
+  'https://script.google.com/macros/s/AKfycbx6tvPVCt9lvbss8XqzsxYyApty7NGQgeXDOGhHixLYE6pFg_9jRp6qh7mDUMR9rTL2qQ/exec';
 
 // =====================================================================
 // अन्य सेटिंग्स — आमतौर पर इन्हें बदलने की ज़रूरत नहीं पड़ती
