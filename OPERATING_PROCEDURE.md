@@ -9,7 +9,7 @@
 | फ़ाइल का नाम | उपयोग |
 | --- | --- |
 | `event/eventConfig.ts` | **मुख्य Control File (सिर्फ़ यहीं बदलना है)** — Institute का नाम, Event का नाम, Date, Registration Open/Close status और Google Sheet का `/exec` URL यहीं से बदलते हैं। |
-| `event/Code.gs` | **Google Sheets Backend Script** — डेटा Save करने, पहले सबमिट पर शीट को अपने-आप सेटअप (`setupSheet()`) करने, Registration ID (`R0001`, `R0002`...) बनाने और Form को तुरंत बंद/चालू (`closeRegistration` / `openRegistration`) करने का कोड। |
+| `event/Code.gs` | **Google Sheets Backend Script** — डेटा Save करने, पहले सबमिट पर शीट को अपने-आप सेटअप (`setupSheet()`) करने और Registration ID (`R0001`, `R0002`...) बनाने का कोड। (रजिस्ट्रेशन चालू/बंद अब सिर्फ़ GitHub `event/eventConfig.ts` से होता है।) |
 | `index.html` | **Link Preview / Meta Tags (अपने-आप सिंक)** — बिल्ड के समय `event/eventConfig.ts` से WhatsApp/Facebook पर दिखने वाला Title/Description अपने-आप अपडेट हो जाता है। |
 
 > **Active Live URL:** सुरक्षा और साफ़-सफ़ाई के लिए यहाँ कोई Live URL नहीं लिखा गया है — वर्तमान URL हमेशा केवल **`event/eventConfig.ts`** में देखें।
@@ -61,9 +61,9 @@ const AUTO_CLOSE_DATE_TIME = '2026-12-20 18:00';
 
 ### (B) `event/Code.gs` (कोई बदलाव ज़रूरी नहीं!)
 
-नए Event के लिए **`Code.gs` में नाम या डेट बदलने की कोई ज़रूरत नहीं है** — बस पूरा कोड सीधा Copy → Paste → Deploy कर दें। `/exec` URL खोलने पर अपने-आप `"Registration API is active. Status: OPEN"` (या बंद होने पर `CLOSED`) दिखेगा।
+नए Event के लिए **`Code.gs` में नाम या डेट बदलने की कोई ज़रूरत नहीं है** — बस पूरा कोड सीधा Copy → Paste → Deploy कर दें। `/exec` URL खोलने पर अपने-आप `"Registration API is active."` दिखेगा।
 
-*(केवल तभी **Save → Deploy → Manage deployments → Edit → New version → Deploy** करें जब आपने `Code.gs` का कोड या `REGISTRATION_CLOSED_MESSAGE` बदला हो।)*
+*(केवल तभी **Save → Deploy → Manage deployments → Edit → New version → Deploy** करें जब आपने `Code.gs` का कोड बदला हो।)*
 
 ### (C) `index.html` (WhatsApp / Facebook Link Preview — अपने-आप अपडेट)
 
@@ -114,12 +114,11 @@ const AUTO_CLOSE_DATE_TIME = '2026-12-20 18:00';
    Web App deploy करते समय **Execute as: `Me`** और **Who has access: `Anyone`** ही चुनें। अगर `Only myself` रहा तो उम्मीदवारों का फ़ॉर्म Submit नहीं होगा।
 3. **`Code.gs` में बदलाव के बाद `New version` Deploy ज़रूर करें:**  
    Apps Script में केवल **Save** करने से लाइव Web App अपडेट नहीं होता। कोड बदलने पर हमेशा **Deploy → Manage deployments → Edit → New version → Deploy** करें।  
-   *(अपवाद: `closeRegistration()`, `openRegistration()`, `setupSheet()` और `resetRegistrationCounter()` चलाने के लिए redeploy की ज़रूरत नहीं होती।)*
+   *(अपवाद: `setupSheet()` और `resetRegistrationCounter()` चलाने के लिए redeploy की ज़रूरत नहीं होती।)*
 4. **हमेशा `/exec` वाला URL लगाएं:**  
    `SCRIPT_URL` में केवल वही URL डालें जो `/exec` पर खत्म होता है। `/dev` या Apps Script editor का URL काम नहीं करेगा।
-5. **दोनों जगह Settings Match रखें:**  
-   - `event/eventConfig.ts` का `REG_PREFIX` और `event/Code.gs` का `REG_PREFIX` एक जैसा रखें।
-   - `REGISTRATION_CLOSED_MESSAGE` भी चाहें तो दोनों जगह एक जैसा रखें।
+5. **`REG_PREFIX` दोनों जगह एक जैसा रखें:**  
+   - `event/eventConfig.ts` का `REG_PREFIX` और `event/Code.gs` का `REG_PREFIX` एक जैसा (`R`) रखें।
 6. **`VITE_SCRIPT_URL` का ध्यान रखें:**  
    `src/App.tsx` में पहले `VITE_SCRIPT_URL` environment variable चेक होता है और उसके न होने पर `event/eventConfig.ts` का `SCRIPT_URL` उपयोग होता है। अगर GitHub या hosting में कहीं पुराना `VITE_SCRIPT_URL` सेट किया हुआ है, तो उसे हटा दें या अपडेट करें—वरना नया `SCRIPT_URL` काम नहीं करेगा।
 7. **चल रहे Event के दौरान `resetRegistrationCounter()` न चलाएं:**  
@@ -142,7 +141,7 @@ const AUTO_CLOSE_DATE_TIME = '2026-12-20 18:00';
 | समस्या | संभावित कारण | समाधान |
 | --- | --- | --- |
 | फ़ॉर्म Submit नहीं हो रहा / Error आ रहा है | Apps Script URL गलत है या access `Anyone` नहीं है | `/exec` URL जाँचें और Apps Script deployment में **Who has access: Anyone** करके Deploy करें। |
-| `closeRegistration` चलाने पर वेबसाइट बंद नहीं हो रही | पुराना `Code.gs` अभी live है (redeploy नहीं हुआ) | एक बार **Deploy → Manage deployments → Edit → New version → Deploy** करें, फिर `closeRegistration` चलाएं। |
+| GitHub पर `true` करने पर भी `closed` दिख रहा है | पुराना `Code.gs` अभी live है जिसमें पहले `closeRegistration` चला था | नया `event/Code.gs` पेस्ट करके **Deploy → Manage deployments → Edit → New version → Deploy** करें। |
 | नए Event में भी डेटा पुरानी Sheet में जा रहा है | `event/eventConfig.ts` अपडेट नहीं हुई या पुराना `VITE_SCRIPT_URL` सेट है | नया `/exec` URL `event/eventConfig.ts` में डालें, `VITE_SCRIPT_URL` जाँचें और GitHub पर push करें। |
 | Registration ID `R0001` के बजाय पुराने नंबर से शुरू हो रही है | पुरानी Sheet की `PropertiesService` counter में पुराना नंबर सेव है | Test/old rows हटाने के बाद Apps Script में **`resetRegistrationCounter`** चलाएं (या नई Sheet बनाएं)। |
 | WhatsApp पर लिंक भेजने पर पुराना नाम दिख रहा है | पुराना build या WhatsApp cache है | `event/eventConfig.ts` अपडेट करके GitHub push करें (बिल्ड में `index.html` अपने-आप सिंक होता है); फिर नया लिंक शेयर करें। |

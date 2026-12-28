@@ -52,9 +52,9 @@ export interface EventConfig {
   regPrefix: string;
   /** Google Apps Script Web App /exec URL for this event's Google Sheet */
   scriptUrl: string;
-  /** Default closed; open via Apps Script openRegistration() or set true before event */
+  /** Default closed; set true on GitHub when opening an event */
   registrationOpen: boolean;
-  /** Optional explicit close date & time in IST ('YYYY-MM-DD HH:mm'). Blank falls back to next AUTO_CLOSE_TIME. */
+  /** Optional explicit close date & time in IST ('YYYY-MM-DD HH:mm'). Blank, invalid, or past values fall back to next AUTO_CLOSE_TIME. */
   autoCloseDateTime: string;
   /** Daily auto-close time in 24-hour IST format (HH:mm), e.g. '18:00' for 6:00 PM IST */
   autoCloseTime: string;

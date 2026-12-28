@@ -33,6 +33,7 @@ jobs:
     outputs:
       changed: ${{ steps.close.outputs.changed }}
       should_disable: ${{ steps.close.outputs.should_disable }}
+      close_sha: ${{ steps.push.outputs.sha }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -170,6 +171,7 @@ jobs:
           '
 
       - name: Commit and push closed status
+        id: push
         if: steps.close.outputs.changed == 'true'
         run: |
           git config user.name "github-actions[bot]"
@@ -178,6 +180,7 @@ jobs:
           git commit -m "chore: auto-close registration"
           git pull --rebase
           git push
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
   deploy:
     needs: check-and-close
@@ -190,7 +193,15 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
+          ref: ${{ needs.check-and-close.outputs.close_sha || 'main' }}
           fetch-depth: 0
+
+      - name: Verify registration is closed in checked-out commit
+        run: |
+          grep -Eq '^\s*const\s+REGISTRATION_OPEN\s*=\s*false\s*;' event/eventConfig.ts || {
+            echo "Refusing to deploy: REGISTRATION_OPEN is not false in checked-out commit."
+            exit 1
+          }
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -198,7 +209,7 @@ jobs:
           node-version: 22
 
       - name: Install dependencies
-        run: npm install --legacy-peer-deps
+        run: npm ci --legacy-peer-deps
 
       - name: Build application
         run: npm run build

@@ -22,6 +22,7 @@ import {
   QualificationKey,
   RegistrationFormData,
   STATE_OPTIONS,
+  getMinDobISODate,
   getTodayISODate,
   normalizeMobile,
 } from '../utils/registrationLogic';
@@ -98,6 +99,7 @@ export function RegistrationForm({
   };
 
   const todayISO = useMemo(() => getTodayISODate(), []);
+  const minDobISO = useMemo(() => getMinDobISODate(todayISO), [todayISO]);
 
   const inputBorderClass = (field: FormFieldKey) =>
     errors[field] ? 'border-[#b91c1c] bg-[#fef2f2]' : 'border-[#cec3e0]';
@@ -187,6 +189,7 @@ export function RegistrationForm({
               id="dob"
               name="dob"
               type="date"
+              min={minDobISO}
               max={todayISO}
               value={formData.dob}
               aria-invalid={Boolean(errors.dob)}

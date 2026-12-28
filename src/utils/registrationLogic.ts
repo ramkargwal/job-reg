@@ -269,6 +269,7 @@ export const EXPERIENCE_YEARS_OPTIONS: string[] = [
 ];
 
 export const MIN_AGE_YEARS = 14;
+export const MAX_AGE_YEARS = 65;
 export const NAME_MIN_LENGTH = 2;
 export const NAME_MAX_LENGTH = 60;
 export const ADDRESS_MIN_LENGTH = 5;
@@ -451,6 +452,17 @@ export function getTodayISODate(referenceDate: Date = new Date()): string {
   return `${y}-${m}-${d}`;
 }
 
+export function getMinDobISODate(todayISO: string = getTodayISODate(), maxAge: number = MAX_AGE_YEARS): string {
+  if (!isValidISODate(todayISO)) return '';
+  const [y, m, d] = todayISO.split('-').map(Number);
+  // Oldest date whose calculated age on todayISO is still <= maxAge
+  const dt = new Date(Date.UTC(y - maxAge - 1, m - 1, d + 1));
+  const minY = dt.getUTCFullYear();
+  const minM = String(dt.getUTCMonth() + 1).padStart(2, '0');
+  const minD = String(dt.getUTCDate()).padStart(2, '0');
+  return `${minY}-${minM}-${minD}`;
+}
+
 export type LiveValidatedFieldKey = 'candidateName' | 'fatherName' | 'dob' | 'mobile' | 'email';
 
 export interface FieldFeedback {
@@ -501,6 +513,9 @@ export function getLiveFieldFeedback(
     const age = calculateAgeYears(trimmed, todayISO);
     if (age < MIN_AGE_YEARS) {
       return { tone: 'error', message: 'Minimum age not qualified (minimum 14 years required).' };
+    }
+    if (age > MAX_AGE_YEARS) {
+      return { tone: 'error', message: `Please enter a valid date of birth (maximum age ${MAX_AGE_YEARS} years).` };
     }
     return { tone: 'valid', message: `Valid age (${age} years).` };
   }
@@ -566,6 +581,8 @@ export function validateFormData(
     errors.dob = 'Date of birth cannot be a future date.';
   } else if (calculateAgeYears(dobTrimmed, todayISO) < MIN_AGE_YEARS) {
     errors.dob = 'Minimum age not qualified (minimum 14 years required).';
+  } else if (calculateAgeYears(dobTrimmed, todayISO) > MAX_AGE_YEARS) {
+    errors.dob = `Please enter a valid date of birth (maximum age ${MAX_AGE_YEARS} years).`;
   }
 
   if (!ALLOWED_GENDER_SET.has(data.gender)) {

@@ -5,21 +5,12 @@
 const SHEET_NAME = "Sheet1";
 const REG_PREFIX = "R";
 
-// Default open/closed state: kept true so opening/closing on GitHub
-// (event/eventConfig.ts + auto-close.yml at 6:00 PM IST) works directly.
-// Optional: closeRegistration() / openRegistration() remain available for manual override.
-const REGISTRATION_OPEN = true;
-const AUTO_CLOSE_TIME = "18:00"; // 24-hour IST format (HH:mm)
-const AUTO_CLOSE_AT_PROP = "AUTO_CLOSE_AT";
-const AUTO_CLOSE_CACHE_KEY = "AUTO_CLOSE_AT_CACHE";
-const IST_OFFSET_MS = 330 * 60 * 1000; // Asia/Kolkata is fixed UTC+05:30 (no DST)
-const REGISTRATION_CLOSED_MESSAGE = "Online registration for this event is now closed. Please check back for upcoming events.";
+// Registration open/close and auto-close are controlled solely on GitHub
+// (event/eventConfig.ts + auto-close.yml). This backend stays always-ready.
 
 // High-traffic reliability settings (tuned for ~1,000+ registrations/hour bursts)
 const REQUEST_CACHE_PREFIX = "REQ_";
 const REQUEST_CACHE_TTL_SECONDS = 21600; // 6 hours (Apps Script max)
-const REG_OPEN_CACHE_KEY = "REG_OPEN_STATUS";
-const REG_OPEN_CACHE_TTL_SECONDS = 60;
 const LOCK_WAIT_MS = 30000;
 const INITIAL_SHEET_ROWS = 3000;
 const ROW_GROWTH_CHUNK = 500;
@@ -169,145 +160,10 @@ function putCachedSubmission(cache, requestId, record) {
   } catch (err) {}
 }
 
-// =====================================================================
-// Auto-close time helpers and open/close controls (PropertiesService + Cache)
-// =====================================================================
-function parseCloseTimeHHMM(raw) {
-  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(raw || "").trim());
-  if (!match) return { hour: 18, minute: 0 };
-  return { hour: parseInt(match[1], 10), minute: parseInt(match[2], 10) };
-}
-
-function computeNextAutoCloseAt(openedAtMs, closeTimeHHMM) {
-  const closeTime = parseCloseTimeHHMM(closeTimeHHMM || AUTO_CLOSE_TIME);
-  const istNow = new Date(openedAtMs + IST_OFFSET_MS);
-  const year = istNow.getUTCFullYear();
-  const month = istNow.getUTCMonth();
-  let day = istNow.getUTCDate();
-  const openedMinutes = istNow.getUTCHours() * 60 + istNow.getUTCMinutes();
-  const closeMinutes = closeTime.hour * 60 + closeTime.minute;
-  if (openedMinutes >= closeMinutes) {
-    day += 1;
-  }
-  return Date.UTC(year, month, day, closeTime.hour, closeTime.minute, 0, 0) - IST_OFFSET_MS;
-}
-
-function getStoredAutoCloseAt(props) {
-  const raw = props.getProperty(AUTO_CLOSE_AT_PROP);
-  if (!raw) return null;
-  const parsed = Number(raw);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
-}
-
-function getAutoCloseAtMs() {
-  const cache = getScriptCacheSafe();
-  if (cache) {
-    try {
-      const cached = cache.get(AUTO_CLOSE_CACHE_KEY);
-      if (cached === "NONE") return null;
-      if (cached) {
-        const parsed = Number(cached);
-        if (Number.isFinite(parsed) && parsed > 0) return parsed;
-      }
-    } catch (err) {}
-  }
-  const stored = getStoredAutoCloseAt(PropertiesService.getScriptProperties());
-  if (cache) {
-    try {
-      cache.put(AUTO_CLOSE_CACHE_KEY, stored ? String(stored) : "NONE", REG_OPEN_CACHE_TTL_SECONDS);
-    } catch (err) {}
-  }
-  return stored;
-}
-
-function isRegistrationOpen(nowMs) {
-  const now = typeof nowMs === "number" ? nowMs : Date.now();
-  const cache = getScriptCacheSafe();
-  if (cache) {
-    try {
-      const cached = cache.get(REG_OPEN_CACHE_KEY);
-      if (cached === "false") return false;
-      if (cached === "true") {
-        const cachedCloseRaw = cache.get(AUTO_CLOSE_CACHE_KEY);
-        if (cachedCloseRaw && cachedCloseRaw !== "NONE") {
-          const cachedCloseAt = Number(cachedCloseRaw);
-          if (Number.isFinite(cachedCloseAt) && cachedCloseAt > 0 && now >= cachedCloseAt) {
-            closeRegistration();
-            return false;
-          }
-          return true;
-        }
-        if (cachedCloseRaw === "NONE") return true;
-      }
-    } catch (err) {}
-  }
-
-  const props = PropertiesService.getScriptProperties();
-  const override = props.getProperty("REGISTRATION_OPEN");
-  let open = override === "false" ? false : (override === "true" ? true : REGISTRATION_OPEN);
-  let autoCloseAt = open ? getStoredAutoCloseAt(props) : null;
-
-  if (open && autoCloseAt !== null && now >= autoCloseAt) {
-    closeRegistration();
-    return false;
-  }
-
-  if (cache) {
-    try {
-      cache.put(REG_OPEN_CACHE_KEY, open ? "true" : "false", REG_OPEN_CACHE_TTL_SECONDS);
-      cache.put(AUTO_CLOSE_CACHE_KEY, autoCloseAt ? String(autoCloseAt) : "NONE", REG_OPEN_CACHE_TTL_SECONDS);
-    } catch (err) {}
-  }
-  return open;
-}
-
-// Run this function from the Apps Script toolbar to close registrations immediately (no redeploy needed).
-function closeRegistration() {
-  const props = PropertiesService.getScriptProperties();
-  props.setProperty("REGISTRATION_OPEN", "false");
-  props.deleteProperty(AUTO_CLOSE_AT_PROP);
-  const cache = getScriptCacheSafe();
-  if (cache) {
-    try {
-      cache.put(REG_OPEN_CACHE_KEY, "false", REG_OPEN_CACHE_TTL_SECONDS);
-      cache.put(AUTO_CLOSE_CACHE_KEY, "NONE", REG_OPEN_CACHE_TTL_SECONDS);
-    } catch (err) {}
-  }
-}
-
-// Run this function from the Apps Script toolbar to open registrations immediately (no redeploy needed).
-// Automatically closes at AUTO_CLOSE_TIME (6:00 PM IST): same day if opened before 18:00 IST,
-// or next day if opened at/after 18:00 IST.
-function openRegistration(nowMs) {
-  const now = typeof nowMs === "number" ? nowMs : Date.now();
-  const autoCloseAt = computeNextAutoCloseAt(now, AUTO_CLOSE_TIME);
-  const props = PropertiesService.getScriptProperties();
-  props.setProperty("REGISTRATION_OPEN", "true");
-  props.setProperty(AUTO_CLOSE_AT_PROP, String(autoCloseAt));
-  const cache = getScriptCacheSafe();
-  if (cache) {
-    try {
-      cache.put(REG_OPEN_CACHE_KEY, "true", REG_OPEN_CACHE_TTL_SECONDS);
-      cache.put(AUTO_CLOSE_CACHE_KEY, String(autoCloseAt), REG_OPEN_CACHE_TTL_SECONDS);
-    } catch (err) {}
-  }
-  return autoCloseAt;
-}
-
-function doGet(e) {
-  const open = isRegistrationOpen();
-  const autoCloseAt = open ? getAutoCloseAtMs() : null;
-  if (e && e.parameter && e.parameter.action === "status") {
-    return jsonResponse({
-      status: "ok",
-      registrationOpen: open,
-      autoCloseAt: autoCloseAt,
-      autoCloseTime: AUTO_CLOSE_TIME,
-      message: REGISTRATION_CLOSED_MESSAGE
-    });
-  }
+// Simple health-check endpoint for verifying that the /exec URL is deployed correctly
+function doGet() {
   return ContentService
-    .createTextOutput("Registration API is active. Status: " + (open ? "OPEN" : "CLOSED"))
+    .createTextOutput("Registration API is active.")
     .setMimeType(ContentService.MimeType.TEXT);
 }
 
@@ -485,9 +341,6 @@ function computeNextRegNumber(sheet, lastRow, props) {
 // write row + flush() -> save LAST_REG_NO -> release lock.
 // =====================================================================
 function doPost(e) {
-  if (!isRegistrationOpen()) {
-    return jsonResponse({ status: "closed", message: REGISTRATION_CLOSED_MESSAGE });
-  }
   const data = parsePayload(e);
   if (String(data.website || "").trim() !== "") {
     return jsonResponse({ status: "error", message: "Invalid request." });
@@ -522,6 +375,7 @@ function doPost(e) {
   if (fatherNameErr) return jsonResponse({ status: "error", message: fatherNameErr });
   if (!isValidISODate(dob) || dob > todayISO) return jsonResponse({ status: "error", message: "Please select a valid date of birth. Future dates are not allowed." });
   if (calculateAgeYears(dob, todayISO) < 14) return jsonResponse({ status: "error", message: "Minimum age not qualified (minimum 14 years required)." });
+  if (calculateAgeYears(dob, todayISO) > 65) return jsonResponse({ status: "error", message: "Please enter a valid date of birth (maximum age 65 years)." });
   if (ALLOWED_GENDER.indexOf(gender) === -1) return jsonResponse({ status: "error", message: "Please select a valid gender." });
   if (ALLOWED_CATEGORY.indexOf(category) === -1) return jsonResponse({ status: "error", message: "Please select your category." });
   if (!isValidMobile(mobile)) return jsonResponse({ status: "error", message: "Wrong mobile number." });
@@ -586,10 +440,7 @@ function doPost(e) {
   }
 
   try {
-    // Re-check open status and idempotency cache inside the lock to prevent races.
-    if (!isRegistrationOpen()) {
-      return jsonResponse({ status: "closed", message: REGISTRATION_CLOSED_MESSAGE });
-    }
+    // Re-check idempotency cache inside the lock to prevent duplicate writes during races.
     const lockedCached = getCachedSubmission(cache, requestId);
     if (lockedCached) {
       return jsonResponse({

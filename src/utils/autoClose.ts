@@ -59,20 +59,6 @@ export function isAutoCloseExpired(
   );
 }
 
-export function shouldAutoCloseConfig(params: {
-  isOpen: boolean;
-  openedAtMs: number;
-  nowMs: number;
-  closeTimeHHMM?: string;
-}): boolean {
-  if (!params.isOpen) return false;
-  const closeAt = computeNextAutoCloseAt(
-    params.openedAtMs,
-    params.closeTimeHHMM || DEFAULT_AUTO_CLOSE_TIME,
-  );
-  return params.nowMs >= closeAt;
-}
-
 /**
  * Parses `git log --format=__COMMIT_TS__:%ct -p -- event/eventConfig.ts` output
  * and returns the unix timestamp (seconds) of the newest commit that actually

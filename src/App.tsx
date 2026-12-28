@@ -493,6 +493,7 @@ export default function App() {
     if (submittingRef.current) return;
 
     if (BUILD_AUTO_CLOSE_AT !== null && isAutoCloseExpired(Date.now(), BUILD_AUTO_CLOSE_AT)) {
+      setDuplicateMatch(null);
       setIsOpen(false);
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
@@ -509,6 +510,8 @@ export default function App() {
     const validationErrors = validateFormData(formData);
     const firstInvalid = FIELD_ORDER.find((key) => validationErrors[key]);
     if (firstInvalid) {
+      clearNameWarnTimer('candidateName');
+      clearNameWarnTimer('fatherName');
       setErrors(validationErrors);
       setTouched({
         candidateName: true,
@@ -574,7 +577,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[linear-gradient(155deg,#fffdf0_0%,#f5f3ff_42%,#eefaf4_74%,#fff3ec_100%)] px-3 py-4 pb-10 sm:px-4 sm:py-7">
+    <div className="min-h-screen px-3 py-4 pb-10 sm:px-4 sm:py-7">
       <main className="mx-auto w-full max-w-[780px]">
         <header className="print-header-card mb-5 overflow-hidden rounded-2xl bg-gradient-to-br from-[#24075b] via-[#3b0f8c] to-[#56199f] text-center text-white shadow-[0_14px_34px_rgba(36,7,91,0.28)]">
           <div

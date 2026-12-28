@@ -7,7 +7,6 @@ import {
   parseAutoCloseDateTimeIST,
   parseCloseTimeHHMM,
   resolveAutoCloseAtMs,
-  shouldAutoCloseConfig,
 } from './autoClose';
 
 test('parseCloseTimeHHMM parses valid 24-hour times and safely defaults to 18:00', () => {
@@ -39,55 +38,12 @@ test('computeNextAutoCloseAt schedules next-day 6:00 PM IST when opened at or af
   );
 });
 
-test('isAutoCloseExpired and shouldAutoCloseConfig respect exact IST cutoff', () => {
+test('isAutoCloseExpired respects exact IST cutoff and null safety', () => {
   const closeAt = Date.parse('2026-12-28T18:00:00+05:30');
   assert.equal(isAutoCloseExpired(closeAt - 1, closeAt), false);
   assert.equal(isAutoCloseExpired(closeAt, closeAt), true);
   assert.equal(isAutoCloseExpired(closeAt + 1000, closeAt), true);
   assert.equal(isAutoCloseExpired(closeAt, null), false);
-
-  assert.equal(
-    shouldAutoCloseConfig({
-      isOpen: false,
-      openedAtMs: Date.parse('2026-12-28T09:00:00+05:30'),
-      nowMs: closeAt + 60000,
-    }),
-    false,
-  );
-  // Opened at 10:00 AM -> still open at 17:59:59, closes at 18:00:00
-  assert.equal(
-    shouldAutoCloseConfig({
-      isOpen: true,
-      openedAtMs: Date.parse('2026-12-28T10:00:00+05:30'),
-      nowMs: Date.parse('2026-12-28T17:59:59+05:30'),
-    }),
-    false,
-  );
-  assert.equal(
-    shouldAutoCloseConfig({
-      isOpen: true,
-      openedAtMs: Date.parse('2026-12-28T10:00:00+05:30'),
-      nowMs: Date.parse('2026-12-28T18:00:00+05:30'),
-    }),
-    true,
-  );
-  // Opened at 18:05 PM -> stays open during delayed 18:12 cron, closes next day 18:00
-  assert.equal(
-    shouldAutoCloseConfig({
-      isOpen: true,
-      openedAtMs: Date.parse('2026-12-28T18:05:00+05:30'),
-      nowMs: Date.parse('2026-12-28T18:12:00+05:30'),
-    }),
-    false,
-  );
-  assert.equal(
-    shouldAutoCloseConfig({
-      isOpen: true,
-      openedAtMs: Date.parse('2026-12-28T18:05:00+05:30'),
-      nowMs: Date.parse('2026-12-29T18:00:00+05:30'),
-    }),
-    true,
-  );
 });
 
 test('findLastOpenedCommitTimestampSec ignores typo edits, removals, and comments', () => {

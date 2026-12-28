@@ -36,13 +36,13 @@ jobs:
           node-version: 22
 
       - name: Install dependencies
-        run: npm install --legacy-peer-deps
+        run: npm ci --legacy-peer-deps
 
       - name: Type-check
         run: npm run lint
 
       - name: Run unit tests
-        run: npx --yes tsx --test src/utils/registrationLogic.test.ts src/utils/duplicateRegistration.test.ts src/utils/autoClose.test.ts src/utils/formDraft.test.ts
+        run: npx --no-install tsx --test src/utils/registrationLogic.test.ts src/utils/duplicateRegistration.test.ts src/utils/autoClose.test.ts src/utils/formDraft.test.ts
 
       - name: Build application
         run: npm run build

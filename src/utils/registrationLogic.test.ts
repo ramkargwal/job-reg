@@ -174,6 +174,10 @@ test('getLiveFieldFeedback gives immediate valid/error status on typing and blur
     tone: 'error',
     message: 'Minimum age not qualified (minimum 14 years required).',
   });
+  assert.deepEqual(getLiveFieldFeedback('dob', '1900-01-01', { todayISO: '2026-12-25' }), {
+    tone: 'error',
+    message: 'Please enter a valid date of birth (maximum age 65 years).',
+  });
   assert.deepEqual(getLiveFieldFeedback('dob', '2004-05-15', { todayISO: '2026-12-25' }), {
     tone: 'valid',
     message: 'Valid age (22 years).',
@@ -322,6 +326,18 @@ test('validateFormData enforces English error messages and all rules', () => {
   );
   valid.dob = '2012-12-25';
   assert.equal(validateFormData(valid, { todayISO: '2026-12-25' }).dob, undefined);
+  valid.dob = '1900-01-01';
+  assert.equal(
+    validateFormData(valid, { todayISO: '2026-12-25' }).dob,
+    'Please enter a valid date of birth (maximum age 65 years).',
+  );
+  valid.dob = '1960-12-25';
+  assert.equal(
+    validateFormData(valid, { todayISO: '2026-12-25' }).dob,
+    'Please enter a valid date of birth (maximum age 65 years).',
+  );
+  valid.dob = '1960-12-26';
+  assert.equal(validateFormData(valid, { todayISO: '2026-12-25' }).dob, undefined);
   valid.dob = '2004-05-15';
 
   valid.mobile = '9999999999';
@@ -457,15 +473,17 @@ test('Code.gs parses cleanly with zero duplicate mobile matching', () => {
   assert.doesNotThrow(() => new vm.Script(gs, { filename: 'Code.gs' }));
   assert.ok(!gs.includes('const EVENT_NAME ='));
   assert.ok(!gs.includes('const EVENT_DATE ='));
-  assert.ok(gs.includes('Registration API is active. Status: '));
+  assert.ok(gs.includes('Registration API is active.'));
+  assert.ok(!gs.includes('Status: '));
   assert.ok(gs.includes('const REG_PREFIX = "R";'));
   assert.ok(gs.includes('if (lastRow <= 1)'));
-  assert.ok(gs.includes('const REGISTRATION_OPEN = true;'));
-  assert.ok(gs.includes('const AUTO_CLOSE_TIME = "18:00";'));
-  assert.ok(gs.includes('function isRegistrationOpen('));
-  assert.ok(gs.includes('function computeNextAutoCloseAt('));
-  assert.ok(gs.includes('function closeRegistration()'));
-  assert.ok(gs.includes('function openRegistration('));
+  assert.ok(!gs.includes('REGISTRATION_OPEN'));
+  assert.ok(!gs.includes('AUTO_CLOSE_TIME'));
+  assert.ok(!gs.includes('function isRegistrationOpen('));
+  assert.ok(!gs.includes('function computeNextAutoCloseAt('));
+  assert.ok(!gs.includes('function closeRegistration()'));
+  assert.ok(!gs.includes('function openRegistration('));
+  assert.ok(!gs.includes('action === "status"'));
   assert.ok(gs.includes('function resetRegistrationCounter()'));
   assert.ok(!gs.includes('Sheet_Row'));
   assert.ok(!gs.includes('"Percentage"'));
@@ -822,23 +840,9 @@ test('Code.gs VM simulation handles 1,000+ append-only submissions, row expansio
   assert.equal(mergedPayload.candidateName, 'Json Candidate');
   assert.equal(mergedPayload.mobile, '9876543210');
 
-  // 0b. Backend accepts submissions by default so GitHub-only eventConfig.ts controls open/close;
-  // optional openRegistration() schedules exact 6:00 PM IST auto-close cutoff.
-  const openFn = (sandbox as unknown as { openRegistration: (nowMs?: number) => number }).openRegistration;
-  const isOpenFn = (sandbox as unknown as { isRegistrationOpen: (nowMs?: number) => boolean }).isRegistrationOpen;
-  assert.equal(isOpenFn(Date.now()), true);
-  const morningIST = Date.parse('2026-12-28T09:00:00+05:30');
-  const eveningSameDayIST = Date.parse('2026-12-28T18:00:00+05:30');
-  const afterSixIST = Date.parse('2026-12-28T19:30:00+05:30');
-  const eveningNextDayIST = Date.parse('2026-12-29T18:00:00+05:30');
-  assert.equal(openFn(morningIST), eveningSameDayIST, 'Opened at 9 AM IST must schedule 6 PM same day');
-  assert.equal(isOpenFn(eveningSameDayIST - 1000), true);
-  assert.equal(isOpenFn(eveningSameDayIST), false, 'Must auto-close right at 6:00 PM IST');
-  assert.equal(openFn(afterSixIST), eveningNextDayIST, 'Opened at 7:30 PM IST must schedule 6 PM next day');
-  assert.equal(isOpenFn(afterSixIST + 3600000), true);
-  assert.equal(isOpenFn(eveningNextDayIST), false, 'Must auto-close at 6:00 PM IST next day');
-  // Re-open with a far-future cutoff for the remaining VM submission tests
-  openFn(Date.now());
+  // 0b. Simplified doGet() returns plain health check text (open/close is GitHub-only)
+  const getFn = (sandbox as unknown as { doGet: () => { getContent: () => string } }).doGet;
+  assert.equal(getFn().getContent(), 'Registration API is active.');
 
   // 1. Invalid submission is rejected BEFORE acquiring the lock
   const lockBeforeInvalid = lockAttempts;
@@ -952,11 +956,7 @@ test('Code.gs VM simulation handles 1,000+ append-only submissions, row expansio
   assert.equal(fmt(9999), 'R9999');
   assert.equal(fmt(10000), 'R10000');
 
-  // 11. closeRegistration / openRegistration update cache instantly
-  (sandbox as unknown as { closeRegistration: () => void }).closeRegistration();
-  assert.equal(post({ ...baseParam, requestId: 'after-close-0001' }).status, 'closed');
-  assert.equal(rows.length, 1002);
-  (sandbox as unknown as { openRegistration: () => void }).openRegistration();
+  // 11. Backend stays always-open; consecutive submissions continue cleanly (GitHub controls open/close)
   assert.equal(post({ ...baseParam, requestId: 'after-open-0001' }).registrationId, 'R1002');
   // 12. Code.gs strictly validates Candidate_Name and Father_Name (dots allowed, digits/symbols/repeats rejected)
   assert.equal(post({ ...baseParam, candidateName: 'Amit123', requestId: 'bad-name-digit-01' }).status, 'error');
@@ -1010,6 +1010,11 @@ test('Code.gs VM simulation handles 1,000+ append-only submissions, row expansio
   assert.equal(post({ ...baseParam, passoutYear: '2028', requestId: 'yr-2027-ok-00001' }).status, 'success');
   assert.equal(post({ ...baseParam, passoutYear: '2029', requestId: 'yr-2027-bad-0001' }).status, 'error');
   mockTodayISO = '2026-12-25';
+
+  // 17. Code.gs rejects DOB older than maximum age (65 years) such as 1900-01-01
+  assert.equal(post({ ...baseParam, dob: '1900-01-01', requestId: 'dob-1900-bad-001' }).status, 'error');
+  assert.equal(post({ ...baseParam, dob: '1960-12-25', requestId: 'dob-age66-bad-01' }).status, 'error');
+  assert.equal(post({ ...baseParam, dob: '1960-12-26', requestId: 'dob-age65-ok-001' }).status, 'success');
 });
 
 test('name sanitization and strict validation allow dots while blocking digits, symbols, and invalid formats', () => {
