@@ -27,7 +27,7 @@ const SCRIPT_URL =
 
 const INSTITUTE_NAME = 'Government ITI Hansi';
 const REG_PREFIX = 'R';
-const REGISTRATION_OPEN = true;   // फ़ॉर्म बंद करने के लिए false करें
+const REGISTRATION_OPEN = false;   // फ़ॉर्म बंद करने के लिए false करें
 const REGISTRATION_CLOSED_MESSAGE =
   'Online registration for this event is now closed. Please check back for upcoming events.';
 
