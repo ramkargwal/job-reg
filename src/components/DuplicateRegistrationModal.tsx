@@ -10,6 +10,11 @@ interface DuplicateRegistrationModalProps {
   onClose: () => void;
 }
 
+// =====================================================================
+// डुप्लिकेट रजिस्ट्रेशन पॉपअप:
+// जब उसी ब्राउज़र से पहले ही वही नाम/मोबाइल दर्ज हो चुका हो, तो दोबारा एंट्री रोकने और
+// पुरानी स्लिप सीधे हरा बटन दबाकर डाउनलोड करने की सुविधा देता है।
+// =====================================================================
 export function DuplicateRegistrationModal({
   record,
   onSubmitAgain,
@@ -26,6 +31,7 @@ export function DuplicateRegistrationModal({
     downloadBtnRef.current?.focus();
   }, []);
 
+  // कीबोर्ड पर Escape दबाने से पॉपअप आसानी से बंद हो जाए
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {

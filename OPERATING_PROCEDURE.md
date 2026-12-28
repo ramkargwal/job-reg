@@ -16,39 +16,21 @@
 
 ---
 
-## 2. रजिस्ट्रेशन बंद और दोबारा चालू कैसे करें? (Close / Re-open Form)
+## 2. रजिस्ट्रेशन चालू, बंद और वन-शॉट ऑटो-क्लोज़ (GitHub Control + Exact 6:00 PM IST Lock)
 
-जब Job Fair खत्म हो जाए और आप नए इनपुट लेना बंद करना चाहें, तो आपके पास **2 आसान तरीके** हैं:
+यह फ़ॉर्म **बाय डिफ़ॉल्ट हमेशा CLOSED (बंद)** रहता है — `event/eventConfig.ts` में `REGISTRATION_OPEN = false` है।  
+पेज खोलते समय Google Apps Script को **कोई भी ऑटोमैटिक स्टेटस कॉल नहीं भेजी जाती**।
 
-### तरीका 1: Google Sheet से तुरंत बंद/चालू करें (सबसे आसान — बिना GitHub बदले)
-
-> **पहली बार का One-Time Setup:**  
-> अगर आपने अभी तक नया `event/Code.gs` अपने Google Sheet के Apps Script में deploy नहीं किया है, तो एक बार नीचे दिए गए स्टेप करें:
-> 1. Google Sheet खोलें → **Extensions → Apps Script** पर जाएं।
-> 2. पूरा नया `event/Code.gs` कॉपी करके पेस्ट करें और **Save** (`Ctrl+S`) करें।
-> 3. ऊपर दाईं ओर **Deploy → Manage deployments → Edit (pencil icon)** पर क्लिक करें।
-> 4. **Version** में **New version** चुनें → **Deploy** दबाएं।  
-> *(ध्यान दें: यह केवल एक बार करना है। इसके बाद बंद/चालू करने के लिए दोबारा Deploy नहीं करना पड़ेगा।)*
-
-**अब जब भी बंद या चालू करना हो:**
-- **रजिस्ट्रेशन बंद करने के लिए:**
-  1. Google Sheet → **Extensions → Apps Script** खोलें।
-  2. ऊपर toolbar में Function dropdown से **`closeRegistration`** चुनें।
-  3. **Run** बटन दबाएं।
-  4. **तुरंत असर:** कुछ ही सेकंड में लाइव वेबसाइट पर फ़ॉर्म की जगह **Registration Closed** का संदेश दिखने लगेगा और सर्वर भी कोई नई एंट्री स्वीकार नहीं करेगा।
-- **रजिस्ट्रेशन दोबारा चालू करने के लिए:**
-  1. उसी Function dropdown से **`openRegistration`** चुनें।
-  2. **Run** बटन दबाएं।
-  3. फ़ॉर्म तुरंत फिर से सबके लिए खुल जाएगा।
-
-> **Note:** अगर कोई उम्मीदवार पहले से फ़ॉर्म खोलकर भर रहा था और उसी बीच आपने `closeRegistration` चला दिया, तो Submit दबाते ही उसे भी **Registration Closed** का संदेश दिख जाएगा और डेटा सेव नहीं होगा।
-
-### तरीका 2: `event/eventConfig.ts` फ़ाइल से बंद/चालू करें
-
-1. `event/eventConfig.ts` खोलें।
-2. `REGISTRATION_OPEN = true` को बदलकर **`REGISTRATION_OPEN = false`** कर दें (दोबारा खोलने के लिए फिर से `true` करें)।
-3. चाहें तो `REGISTRATION_CLOSED_MESSAGE` में अपनी पसंद का संदेश लिखें।
-4. GitHub पर commit और push करें (1–2 मिनट में वेबसाइट अपडेट हो जाएगी)।
+- **चालू करने के लिए (GitHub पर सिर्फ़ 1 कदम):**
+  `event/eventConfig.ts` में `EVENT_NAME`, `EVENT_DATE`, `SCRIPT_URL` अपडेट करके **`REGISTRATION_OPEN = true`** करें और commit & push कर दें।
+  - अगर **`AUTO_CLOSE_DATE_TIME`** खाली (`''`) है, तो `deploy.yml` बिल्ड होते ही उस दिन की **शाम 6:00 बजे IST** (अगर 6:00 बजे के बाद push किया तो अगले दिन शाम 6:00 बजे IST) को वेबसाइट के अंदर ही लॉक कर देता है और **`auto-close.yml` को ON (enable)** कर देता है।
+  - अगर आपने **`AUTO_CLOSE_DATE_TIME`** में कोई भविष्य की तारीख़ व समय दिया है (जैसे `'2026-12-30 18:00'`, 24-घंटे IST फ़ॉर्मेट), तो रजिस्ट्रेशन **उसी तारीख़ व समय तक खुला रहेगा** (बीच की शाम 6:00 बजे बंद नहीं होगा)।
+  - अगर **`AUTO_CLOSE_DATE_TIME`** में गलत फ़ॉर्मेट हो, बीती हुई तारीख़/समय हो, या पिछली बार की पुरानी तारीख़ छूटी रह जाए — तो सिस्टम उसे अनदेखा कर देगा और **अगले शाम 6:00 बजे IST** पर ही अपने-आप बंद करेगा।
+- **तय समय पर अपने-आप क्या होगा:**
+  1. **ठीक तय समय IST** पर लाइव वेबसाइट तुरंत `Registration Closed` दिखाने लगेगी (कोई देरी नहीं, कोई स्क्रिप्ट कॉल नहीं) और सबमिट बटन भी ब्लॉक हो जाएगा।
+  2. GitHub का **`auto-close.yml`** तय समय के बाद अगले शाम 6:00 बजे IST रन पर `event/eventConfig.ts` में **`REGISTRATION_OPEN = false`** सेव करेगा, साइट redeploy करेगा, और **खुद को OFF (disable)** कर लेगा — इसलिए बंद होने के बाद यह बार-बार नहीं चलेगा।
+- **समय से पहले मैन्युअल बंद करने के लिए:** `event/eventConfig.ts` में `REGISTRATION_OPEN = false` करके commit & push करें (`deploy.yml` खुद `auto-close.yml` को भी OFF कर देगा)।
+- डिफ़ॉल्ट (खाली `AUTO_CLOSE_DATE_TIME` होने पर) ऑटो-क्लोज़ का समय बदलने के लिए `event/eventConfig.ts` में `AUTO_CLOSE_TIME` (24-घंटे `HH:mm` IST) बदलें।
 
 ---
 
@@ -67,6 +49,10 @@ const EVENT_DATE = '28 December 2026';
 
 // 3) नई Google Sheet के Apps Script से मिला /exec URL:
 const SCRIPT_URL = 'https://script.google.com/macros/s/YOUR_EXEC_URL/exec';
+
+// 4) (वैकल्पिक) ऑटो-क्लोज़ तारीख़ और समय — IST ('YYYY-MM-DD HH:mm', 24-घंटे फ़ॉर्मेट)
+//    पुरानी/ग़लत/ख़ाली वैल्यू होने पर अगले शाम 6:00 बजे IST अपने-आप बंद हो जाएगा:
+const AUTO_CLOSE_DATE_TIME = '2026-12-20 18:00';
 ```
 
 *(आमतौर पर न बदलने वाली सेटिंग्स जैसे `INSTITUTE_NAME`, `REG_PREFIX`, `REGISTRATION_OPEN` और `REGISTRATION_CLOSED_MESSAGE` ठीक इनके नीचे अलग से साफ़ दी गई हैं।)*
@@ -96,11 +82,12 @@ const SCRIPT_URL = 'https://script.google.com/macros/s/YOUR_EXEC_URL/exec';
 4. ऊपर **Deploy → New deployment → Web app** चुनें, **Execute as:** **`Me`** और **Who has access:** **`Anyone`** रखकर **Deploy** करें *(पहली बार Permission माँगे तो Allow करें)* और मिला हुआ **`.../exec`** URL कॉपी कर लें।
 
 ### Step 2: केवल `event/eventConfig.ts` अपडेट करें
-1. **`event/eventConfig.ts`** खोलें — सबसे ऊपर ही साफ़-साफ़ लिखी ये **3 लाइनें** बदलें:
+1. **`event/eventConfig.ts`** खोलें — सबसे ऊपर ही साफ़-साफ़ लिखी ये **4 लाइनें** देखें:
    - `EVENT_NAME` (नया नाम)
    - `EVENT_DATE` (नई तारीख़)
    - `SCRIPT_URL` (Step 1 से कॉपी किया गया नया `/exec` URL)
-2. नीचे वाली सेटिंग्स (`REGISTRATION_OPEN = true` आदि) को छुए बिना सेव करें।
+   - `AUTO_CLOSE_DATE_TIME` (वैकल्पिक: `'YYYY-MM-DD HH:mm'` IST; खाली `''` छोड़ें तो अगले शाम 6:00 बजे IST बंद होगा)
+2. नीचे वाली सेटिंग्स (`REGISTRATION_OPEN = true` आदि) को आवश्यकतानुसार सेट करके सेव करें।
 
 ### Step 3: GitHub पर Publish करें और 1 टेस्ट एंट्री करें
 1. बदलाव **`main`** branch में **Commit & Push** करें (1–2 मिनट में GitHub Pages पर लाइव हो जाएगा)।
@@ -165,7 +152,8 @@ const SCRIPT_URL = 'https://script.google.com/macros/s/YOUR_EXEC_URL/exec';
 
 ## 8. त्वरित चेकलिस्ट (One-Minute Summary)
 
-- **तुरंत बंद करें:** Apps Script → `closeRegistration` → **Run**
-- **तुरंत चालू करें:** Apps Script → `openRegistration` → **Run**
+- **तुरंत चालू करें:** GitHub → `event/eventConfig.ts` में `REGISTRATION_OPEN = true` करके commit & push करें (`auto-close.yml` खुद ON हो जाएगा)
+- **तुरंत बंद करें:** GitHub → `event/eventConfig.ts` में `REGISTRATION_OPEN = false` करके commit & push करें (`auto-close.yml` खुद OFF हो जाएगा)
+- **ऑटो-क्लोज़ समय:** `AUTO_CLOSE_DATE_TIME` में `'YYYY-MM-DD HH:mm'` IST डालें (पुरानी/ग़लत/ख़ाली वैल्यू होने पर अपने-आप अगले शाम 6:00 बजे IST बंद होगा)
 - **सिर्फ़ नाम/Date बदलें:** केवल **`event/eventConfig.ts`** अपडेट करें (`event/Code.gs` में कुछ भी बदलने की ज़रूरत नहीं)
 - **नया Event शुरू करें (3 Step):** नई Google Sheet → `event/Code.gs` सीधा Copy-Paste + Deploy (`Me` + `Anyone`) → **`event/eventConfig.ts`** में `EVENT_NAME`, `EVENT_DATE`, नया `SCRIPT_URL` डालकर GitHub push → 1 Test Entry (`setupSheet` अपने-आप चल जाएगा!)

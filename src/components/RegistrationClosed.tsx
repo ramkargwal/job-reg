@@ -5,6 +5,7 @@ interface RegistrationClosedProps {
   message: string;
 }
 
+// रजिस्ट्रेशन बंद होने पर दिखने वाला सूचना कार्ड (eventConfig.ts या ऑटो-क्लोज़ टाइम पूरा होने पर)
 export function RegistrationClosed({ message }: RegistrationClosedProps) {
   return (
     <section

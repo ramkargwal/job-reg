@@ -1,7 +1,7 @@
 /**
  * =====================================================================
- * नए JOB FAIR के लिए सिर्फ़ नीचे दी गई 3 चीज़ें बदलें
- * (EDIT ONLY THESE 3 VALUES BELOW)
+ * नए JOB FAIR के लिए सिर्फ़ नीचे दी गई 4 चीज़ें बदलें
+ * (EDIT ONLY THESE 4 VALUES BELOW)
  * =====================================================================
  *
  * ध्यान रखें:
@@ -18,7 +18,12 @@ const EVENT_DATE = '28 December 2026';
 
 // 3) नई Google Sheet के Apps Script से मिला /exec URL:
 const SCRIPT_URL =
-  'https://script.google.com/macros/s/AKfycbx6tvPVCt9lvbss8XqzsxYyApty7NGQgeXDOGhHixLYE6pFg_9jRp6qh7mDUMR9rTL2qQ/exec';
+  'https://script.google.com/macros/s/AKfycbyl6CvFkCsvV-3XvkYr8ZYUMi7lgQq68h52_cKcmo94ADVYDMBM8dQf2KkNtETUMqvbOw/exec';
+
+// 4) ऑटो-क्लोज़ की तारीख़ और समय (IST, 24-घंटे फ़ॉर्मेट: 'YYYY-MM-DD HH:mm'):
+//    इसमें पुरानी तारीख़ ('2026-12-20 18:00') टेम्पलेट के तौर पर रखी है ताकि बैकस्पेस से आसानी से बदल सकें;
+//    पुरानी/ग़लत/ख़ाली वैल्यू होने पर फ़ॉर्म अपने-आप अगले शाम 6:00 बजे IST बंद होगा।
+const AUTO_CLOSE_DATE_TIME = '2026-12-20 18:00';
 
 // =====================================================================
 // अन्य सेटिंग्स — आमतौर पर इन्हें बदलने की ज़रूरत नहीं पड़ती
@@ -27,7 +32,8 @@ const SCRIPT_URL =
 
 const INSTITUTE_NAME = 'Government ITI Hansi';
 const REG_PREFIX = 'R';
-const REGISTRATION_OPEN = false;   // फ़ॉर्म बंद करने के लिए false करें
+const REGISTRATION_OPEN = false;  // बाय डिफ़ॉल्ट हमेशा CLOSED — इवेंट वाले दिन open करें
+const AUTO_CLOSE_TIME = '18:00';  // शाम 6:00 बजे IST (24-घंटे फॉर्मेट HH:mm)
 const REGISTRATION_CLOSED_MESSAGE =
   'Online registration for this event is now closed. Please check back for upcoming events.';
 
@@ -46,8 +52,12 @@ export interface EventConfig {
   regPrefix: string;
   /** Google Apps Script Web App /exec URL for this event's Google Sheet */
   scriptUrl: string;
-  /** Set to false to close registrations and hide the form immediately */
+  /** Default closed; open via Apps Script openRegistration() or set true before event */
   registrationOpen: boolean;
+  /** Optional explicit close date & time in IST ('YYYY-MM-DD HH:mm'). Blank falls back to next AUTO_CLOSE_TIME. */
+  autoCloseDateTime: string;
+  /** Daily auto-close time in 24-hour IST format (HH:mm), e.g. '18:00' for 6:00 PM IST */
+  autoCloseTime: string;
   /** Message shown to candidates when registrations are closed */
   registrationClosedMessage: string;
 }
@@ -59,6 +69,8 @@ export const EVENT_CONFIG: EventConfig = {
   regPrefix: REG_PREFIX,
   scriptUrl: SCRIPT_URL,
   registrationOpen: REGISTRATION_OPEN,
+  autoCloseDateTime: AUTO_CLOSE_DATE_TIME,
+  autoCloseTime: AUTO_CLOSE_TIME,
   registrationClosedMessage: REGISTRATION_CLOSED_MESSAGE,
 };
 

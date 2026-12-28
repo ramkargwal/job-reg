@@ -9,6 +9,8 @@ import {
   findLocalDuplicateRegistration,
   saveRegistrationToLocalStorage,
 } from './utils/duplicateRegistration';
+import { isAutoCloseExpired } from './utils/autoClose';
+import { clearFormDraft, loadFormDraft, saveFormDraft } from './utils/formDraft';
 import {
   ADDRESS_MAX_LENGTH,
   AppsScriptApiResponse,
@@ -22,7 +24,6 @@ import {
   QualificationKey,
   REQUEST_TIMEOUT_MS,
   RegistrationFormData,
-  STATUS_CHECK_TIMEOUT_MS,
   SubmissionResult,
   buildSubmissionPayload,
   computeRetryDelayMs,
@@ -40,6 +41,13 @@ import {
   validateFormData,
 } from './utils/registrationLogic';
 
+// =====================================================================
+// मुख्य ऐप कंट्रोलर (src/App.tsx)
+// यह फ़ाइल पूरे रजिस्ट्रेशन पोर्टल का दिमाग है: फ़ॉर्म स्टेट, ड्राफ़्ट सेव,
+// डुप्लिकेट चेक, ऑटो-क्लोज़ लॉक और Apps Script सबमिशन यहीं से कंट्रोल होते हैं।
+// =====================================================================
+
+// हर टेक्स्ट फ़ील्ड की अधिकतम लंबाई ताकि गलत/बहुत बड़ा डेटा न भेजा जा सके
 const FIELD_MAX_LENGTHS: Partial<Record<FormFieldKey, number>> = {
   email: EMAIL_MAX_LENGTH,
   address: ADDRESS_MAX_LENGTH,
@@ -48,7 +56,11 @@ const FIELD_MAX_LENGTHS: Partial<Record<FormFieldKey, number>> = {
   otherInstitutionName: INSTITUTION_MAX_LENGTH,
 };
 
+// जिन फ़ील्ड्स पर टाइप करते ही लाइव वैलिडेशन (तुरंत सही/ग़लत संदेश) चलता है
 const LIVE_FIELDS_SET = new Set<FormFieldKey>(['candidateName', 'fatherName', 'dob', 'mobile', 'email']);
+
+// अधूरे या फ़ेल हुए सबमिशन की requestId याद रखने के लिए sessionStorage कुंजी
+// (ताकि Retry करने पर Sheet में दोबारा डुप्लिकेट एंट्री न बने)
 const PENDING_REQUEST_STORAGE_KEY = 'jobfair_pending_request_v1';
 
 interface PendingRequestRecord {
@@ -86,6 +98,7 @@ function clearPendingRequestStorage(): void {
   }
 }
 
+// टाइमआउट के साथ fetch कॉल — धीमे नेटवर्क पर रिक्वेस्ट हमेशा के लिए अटकी न रहे
 async function fetchWithTimeout(
   url: string,
   init: RequestInit,
@@ -100,7 +113,15 @@ async function fetchWithTimeout(
   }
 }
 
+// पहले VITE_SCRIPT_URL env var देखें, न होने पर event/eventConfig.ts का SCRIPT_URL लें
 const SCRIPT_URL = String(import.meta.env.VITE_SCRIPT_URL || EVENT_CONFIG.scriptUrl).trim();
+
+// बिल्ड के समय vite.config.ts द्वारा सेट किया गया सटीक ऑटो-क्लोज़ टाइमस्टैम्प (ms)
+// इससे बिना सर्वर को कॉल किए ब्राउज़र में ठीक समय पर फ़ॉर्म बंद हो जाता है
+const BUILD_AUTO_CLOSE_AT =
+  typeof __EVENT_AUTO_CLOSE_AT__ === 'number' && Number.isFinite(__EVENT_AUTO_CLOSE_AT__)
+    ? __EVENT_AUTO_CLOSE_AT__
+    : null;
 
 function isLiveField(field: FormFieldKey): field is LiveValidatedFieldKey {
   return LIVE_FIELDS_SET.has(field);
@@ -131,6 +152,7 @@ function wait(ms: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
 
+// भीड़ या नेटवर्क रुकावट के समय Apps Script पर सुरक्षित ऑटो-Retry (समान requestId के साथ)
 async function sendToAppsScriptWithRetry(
   url: string,
   params: URLSearchParams,
@@ -167,7 +189,12 @@ async function sendToAppsScriptWithRetry(
 }
 
 export default function App() {
-  const [formData, setFormData] = useState<RegistrationFormData>(createEmptyFormData);
+  // पेज खुलते समय अगर sessionStorage में इसी इवेंट का ड्राफ़्ट मौजूद है तो उसे वापस लोड करें
+  const [formData, setFormData] = useState<RegistrationFormData>(
+    () =>
+      loadFormDraft({ eventName: EVENT_CONFIG.eventName, eventDate: EVENT_CONFIG.eventDate }) ||
+      createEmptyFormData(),
+  );
   const [errors, setErrors] = useState<FormErrors>({});
   const [touched, setTouched] = useState<Partial<Record<FormFieldKey, boolean>>>({});
   const [bannerError, setBannerError] = useState('');
@@ -175,8 +202,12 @@ export default function App() {
   const [submitLabel, setSubmitLabel] = useState('कृपया प्रतीक्षा करें...');
   const [slipResult, setSlipResult] = useState<SubmissionResult | null>(null);
   const [duplicateMatch, setDuplicateMatch] = useState<SavedRegistrationRecord | null>(null);
-  const [isOpen, setIsOpen] = useState<boolean>(EVENT_CONFIG.registrationOpen);
+  // फ़ॉर्म खुला है या नहीं: GitHub सेटिंग AND बिल्ड-टाइम ऑटो-क्लोज़ समय — दोनों की जाँच
+  const [isOpen, setIsOpen] = useState<boolean>(
+    () => EVENT_CONFIG.registrationOpen && !isAutoCloseExpired(Date.now(), BUILD_AUTO_CLOSE_AT),
+  );
   const [closedMessage, setClosedMessage] = useState<string>(EVENT_CONFIG.registrationClosedMessage);
+  // तेज़ डबल-टैप रोकने के लिए सिंक्रोनस लॉक (React state अपडेट से पहले ही काम करता है)
   const submittingRef = useRef(false);
   const pendingRequestRef = useRef<PendingRequestRecord | null>(null);
   const nameWarnTimersRef = useRef<Partial<Record<'candidateName' | 'fatherName', number>>>({});
@@ -197,6 +228,7 @@ export default function App() {
     };
   }, []);
 
+  // ब्राउज़र टैब का Title और लिंक-प्रीव्यू Meta टैग्स EVENT_CONFIG से सिंक रखना
   useEffect(() => {
     const title = formatEventDocumentTitle(EVENT_CONFIG);
     document.title = title;
@@ -213,27 +245,27 @@ export default function App() {
     pendingRequestRef.current = loadPendingRequest();
   }, []);
 
+  // हर बदलाव पर फ़ॉर्म ड्राफ़्ट sessionStorage में सेव करें ताकि कॉल/रिफ्रेश पर डेटा न उड़े
   useEffect(() => {
-    if (!EVENT_CONFIG.registrationOpen || !isValidScriptUrl(SCRIPT_URL)) return;
-    const controller = new AbortController();
-    const timerId = window.setTimeout(() => controller.abort(), STATUS_CHECK_TIMEOUT_MS);
-    fetch(`${SCRIPT_URL}?action=status`, { signal: controller.signal })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { registrationOpen?: boolean; message?: string } | null) => {
-        if (data && data.registrationOpen === false) {
-          setIsOpen(false);
-          if (data.message) setClosedMessage(data.message);
-        }
-      })
-      .catch(() => {
-        // Older Apps Script deployments return plain text or offline users stay unaffected.
-      })
-      .finally(() => window.clearTimeout(timerId));
-    return () => {
-      window.clearTimeout(timerId);
-      controller.abort();
-    };
-  }, []);
+    if (!isOpen || slipResult) return;
+    saveFormDraft({ eventName: EVENT_CONFIG.eventName, eventDate: EVENT_CONFIG.eventDate }, formData);
+  }, [formData, isOpen, slipResult]);
+
+  // लाइव ब्राउज़र टाइमर: ठीक ऑटो-क्लोज़ समय पर बिना किसी सर्वर कॉल के फ़ॉर्म और Duplicate पॉपअप बंद करें
+  useEffect(() => {
+    if (!isOpen || BUILD_AUTO_CLOSE_AT === null) return;
+    const remainingMs = BUILD_AUTO_CLOSE_AT - Date.now();
+    if (remainingMs <= 0) {
+      setDuplicateMatch(null);
+      setIsOpen(false);
+      return;
+    }
+    const timerId = window.setTimeout(() => {
+      setDuplicateMatch(null);
+      setIsOpen(false);
+    }, Math.min(remainingMs, 2147483647));
+    return () => window.clearTimeout(timerId);
+  }, [isOpen]);
 
   const clearErrorKeys = (keys: FormFieldKey[]) => {
     setErrors((prev) => {
@@ -263,6 +295,7 @@ export default function App() {
     });
   };
 
+  // इनपुट बदलते ही नाम सफ़ाई (Title Case) और लाइव त्रुटि संदेश अपडेट करना
   const handleFieldChange = (field: FormFieldKey, value: string) => {
     if (field === 'candidateName' || field === 'fatherName') {
       clearNameWarnTimer(field);
@@ -372,6 +405,8 @@ export default function App() {
     setBannerError('');
   };
 
+  // Google Apps Script को डेटा भेजने वाला मुख्य फ़ंक्शन:
+  // एक जैसा फ़िंगरप्रिंट होने पर पुरानी requestId दोबारा भेजता है ताकि डुप्लिकेट रो न बने
   const submitRegistration = async (
     payload: Record<string, string>,
     options: { forceNew?: boolean } = {},
@@ -427,6 +462,7 @@ export default function App() {
 
       pendingRequestRef.current = null;
       clearPendingRequestStorage();
+      clearFormDraft();
       if (result.registrationId) {
         saveRegistrationToLocalStorage({
           eventName: EVENT_CONFIG.eventName,
@@ -451,9 +487,16 @@ export default function App() {
     }
   };
 
+  // सबमिट बटन हैंडलर: डबल-टैप गार्ड → ऑटो-क्लोज़ जाँच → URL जाँच → वैलिडेशन → लोकल डुप्लिकेट चेक
   const handleSubmit = async (focusField: (field: FormFieldKey) => void) => {
     // Synchronous guard prevents rapid double-taps before React disables the button.
     if (submittingRef.current) return;
+
+    if (BUILD_AUTO_CLOSE_AT !== null && isAutoCloseExpired(Date.now(), BUILD_AUTO_CLOSE_AT)) {
+      setIsOpen(false);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
 
     if (!isValidScriptUrl(SCRIPT_URL)) {
       setBannerError(
@@ -497,19 +540,28 @@ export default function App() {
     await submitRegistration(payload);
   };
 
+  // यदि कैंडिडेट Duplicate पॉपअप से जानबूझकर नई एंट्री सबमिट करे (ऑटो-क्लोज़ चेक के साथ)
   const handleForceSubmitDuplicate = async () => {
     if (submittingRef.current) return;
+    if (BUILD_AUTO_CLOSE_AT !== null && isAutoCloseExpired(Date.now(), BUILD_AUTO_CLOSE_AT)) {
+      setDuplicateMatch(null);
+      setIsOpen(false);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     const payload = buildSubmissionPayload(formData);
     setDuplicateMatch(null);
     await submitRegistration(payload, { forceNew: true });
   };
 
+  // नया फ़ॉर्म शुरू करते समय सभी स्टेट, पेंडिंग रिक्वेस्ट और सेव ड्राफ़्ट पूरी तरह साफ़ करें
   const handleNewForm = () => {
     submittingRef.current = false;
     pendingRequestRef.current = null;
     clearNameWarnTimer('candidateName');
     clearNameWarnTimer('fatherName');
     clearPendingRequestStorage();
+    clearFormDraft();
     setFormData(createEmptyFormData());
     setErrors({});
     setTouched({});
@@ -554,6 +606,7 @@ export default function App() {
           />
         </header>
 
+        {/* मुख्य स्क्रीन स्विच: स्लिप तैयार हो तो स्लिप, बंद हो तो Closed कार्ड, वरना रजिस्ट्रेशन फ़ॉर्म */}
         {slipResult ? (
           <ConfirmationSlip result={slipResult} onNewForm={handleNewForm} />
         ) : !isOpen ? (

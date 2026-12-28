@@ -1,6 +1,12 @@
 import { normalizeMobile } from './registrationLogic';
 import { SlipCandidateDetails } from './slipImage';
 
+// =====================================================================
+// लोकल डुप्लिकेट रजिस्ट्रेशन पहचान (src/utils/duplicateRegistration.ts)
+// सफल सबमिशन का रिकॉर्ड ब्राउज़र के localStorage में (अधिकतम 20) रखता है।
+// इससे बिना सर्वर पर लोड डाले उसी फ़ोन/ब्राउज़र पर दोबारा सबमिशन रोकने और
+// पुरानी स्लिप फिर से डाउनलोड करने की सुविधा मिलती है।
+// =====================================================================
 export const SAVED_REGISTRATIONS_STORAGE_KEY = 'jobfair_saved_registrations_v1';
 const MAX_SAVED_REGISTRATIONS = 20;
 

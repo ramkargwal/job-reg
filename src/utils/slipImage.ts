@@ -20,6 +20,13 @@ export interface SlipImageOptions {
   details?: SlipCandidateDetails;
 }
 
+// =====================================================================
+// रजिस्ट्रेशन स्लिप PNG जेनरेटर (src/utils/slipImage.ts)
+// बिना सर्वर या बाहरी लाइब्रेरी के, सीधे ब्राउज़र Canvas पर हाई-क्वालिटी
+// (2x retina) स्लिप बनाकर मोबाइल/कंप्यूटर पर PNG फ़ाइल डाउनलोड कराता है।
+// =====================================================================
+
+// स्लिप के लिए सुरक्षित PNG फ़ाइल नाम बनाता है (जैसे Mega-Job-Fair-R0001.png)
 export function buildSlipFilename(registrationId: string, eventName: string): string {
   const safeEvent = String(eventName || 'Registration-Slip')
     .trim()
@@ -105,6 +112,7 @@ export function wrapTextLines(
   return lines;
 }
 
+// पोस्टर थीम वाला 900px चौड़ा (2x स्केल) स्लिप कार्ड Canvas पर बनाता है
 export function renderSlipToCanvas(options: SlipImageOptions): HTMLCanvasElement {
   const width = 900;
   const cardX = 56;
@@ -352,6 +360,7 @@ export function renderSlipToCanvas(options: SlipImageOptions): HTMLCanvasElement
   return canvas;
 }
 
+// Canvas को PNG Blob (या पुराने ब्राउज़र में Data URL) में बदलकर डाउनलोड शुरू करता है
 export async function downloadRegistrationSlipPng(options: SlipImageOptions): Promise<string> {
   const filename = buildSlipFilename(options.registrationId, options.eventName);
   const canvas = renderSlipToCanvas(options);

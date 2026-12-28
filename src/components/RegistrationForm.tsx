@@ -43,6 +43,10 @@ interface RegistrationFormProps {
   onSubmit: (firstErrorFocus: (field: FormFieldKey) => void) => void;
 }
 
+// =====================================================================
+// मुख्य रजिस्ट्रेशन फ़ॉर्म UI (4 सेक्शन: Personal, Contact, Education, Experience)
+// सभी वैलिडेशन और स्टेट नियंत्रण App.tsx में होते हैं; यह कंपोनेंट केवल साफ़ UI दिखाता है।
+// =====================================================================
 const INPUT_CLASS_BASE =
   'jobfair-input w-full rounded-lg border-[1.5px] bg-white px-3 py-2.5 text-base text-[#1a1236] transition focus:border-[#3b0f8c] focus:outline-none focus:ring-[3px] focus:ring-[#3b0f8c]/20';
 
@@ -72,6 +76,7 @@ export function RegistrationForm({
     ? INSTITUTION_PLACEHOLDERS[selectedQual]
     : 'Enter institution name';
 
+  // सबमिट पर किसी फ़ील्ड में ग़लती मिलने पर यूज़र को सीधे उसी फ़ील्ड पर स्क्रॉल व फोकस कराता है
   const focusField = (field: FormFieldKey) => {
     const root = formRef.current;
     if (!root) return;
@@ -620,7 +625,7 @@ export function RegistrationForm({
         </div>
       </section>
 
-      {/* Honeypot field */}
+      {/* हनीपॉट फ़ील्ड (इंसानों से छिपा हुआ): स्पैम बॉट इसे भरते ही Backend पर ब्लॉक हो जाते हैं */}
       <input
         type="text"
         name="website"

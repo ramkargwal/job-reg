@@ -5,9 +5,14 @@
 const SHEET_NAME = "Sheet1";
 const REG_PREFIX = "R";
 
-// Default open/closed state (you can also toggle instantly without redeploying
-// by running closeRegistration() or openRegistration() from the Run dropdown).
+// Default open/closed state: kept true so opening/closing on GitHub
+// (event/eventConfig.ts + auto-close.yml at 6:00 PM IST) works directly.
+// Optional: closeRegistration() / openRegistration() remain available for manual override.
 const REGISTRATION_OPEN = true;
+const AUTO_CLOSE_TIME = "18:00"; // 24-hour IST format (HH:mm)
+const AUTO_CLOSE_AT_PROP = "AUTO_CLOSE_AT";
+const AUTO_CLOSE_CACHE_KEY = "AUTO_CLOSE_AT_CACHE";
+const IST_OFFSET_MS = 330 * 60 * 1000; // Asia/Kolkata is fixed UTC+05:30 (no DST)
 const REGISTRATION_CLOSED_MESSAGE = "Online registration for this event is now closed. Please check back for upcoming events.";
 
 // High-traffic reliability settings (tuned for ~1,000+ registrations/hour bursts)
@@ -20,6 +25,7 @@ const INITIAL_SHEET_ROWS = 3000;
 const ROW_GROWTH_CHUNK = 500;
 const EVENT_TIMEZONE = "Asia/Kolkata";
 
+// 20-column Sheet1 header contract (must stay in sync with src/utils/registrationLogic.ts)
 const SHEET_HEADERS = [
   "Serial_No",
   "Registration_ID",
@@ -163,21 +169,93 @@ function putCachedSubmission(cache, requestId, record) {
   } catch (err) {}
 }
 
-function isRegistrationOpen() {
+// =====================================================================
+// Auto-close time helpers and open/close controls (PropertiesService + Cache)
+// =====================================================================
+function parseCloseTimeHHMM(raw) {
+  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(raw || "").trim());
+  if (!match) return { hour: 18, minute: 0 };
+  return { hour: parseInt(match[1], 10), minute: parseInt(match[2], 10) };
+}
+
+function computeNextAutoCloseAt(openedAtMs, closeTimeHHMM) {
+  const closeTime = parseCloseTimeHHMM(closeTimeHHMM || AUTO_CLOSE_TIME);
+  const istNow = new Date(openedAtMs + IST_OFFSET_MS);
+  const year = istNow.getUTCFullYear();
+  const month = istNow.getUTCMonth();
+  let day = istNow.getUTCDate();
+  const openedMinutes = istNow.getUTCHours() * 60 + istNow.getUTCMinutes();
+  const closeMinutes = closeTime.hour * 60 + closeTime.minute;
+  if (openedMinutes >= closeMinutes) {
+    day += 1;
+  }
+  return Date.UTC(year, month, day, closeTime.hour, closeTime.minute, 0, 0) - IST_OFFSET_MS;
+}
+
+function getStoredAutoCloseAt(props) {
+  const raw = props.getProperty(AUTO_CLOSE_AT_PROP);
+  if (!raw) return null;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+}
+
+function getAutoCloseAtMs() {
+  const cache = getScriptCacheSafe();
+  if (cache) {
+    try {
+      const cached = cache.get(AUTO_CLOSE_CACHE_KEY);
+      if (cached === "NONE") return null;
+      if (cached) {
+        const parsed = Number(cached);
+        if (Number.isFinite(parsed) && parsed > 0) return parsed;
+      }
+    } catch (err) {}
+  }
+  const stored = getStoredAutoCloseAt(PropertiesService.getScriptProperties());
+  if (cache) {
+    try {
+      cache.put(AUTO_CLOSE_CACHE_KEY, stored ? String(stored) : "NONE", REG_OPEN_CACHE_TTL_SECONDS);
+    } catch (err) {}
+  }
+  return stored;
+}
+
+function isRegistrationOpen(nowMs) {
+  const now = typeof nowMs === "number" ? nowMs : Date.now();
   const cache = getScriptCacheSafe();
   if (cache) {
     try {
       const cached = cache.get(REG_OPEN_CACHE_KEY);
       if (cached === "false") return false;
-      if (cached === "true") return true;
+      if (cached === "true") {
+        const cachedCloseRaw = cache.get(AUTO_CLOSE_CACHE_KEY);
+        if (cachedCloseRaw && cachedCloseRaw !== "NONE") {
+          const cachedCloseAt = Number(cachedCloseRaw);
+          if (Number.isFinite(cachedCloseAt) && cachedCloseAt > 0 && now >= cachedCloseAt) {
+            closeRegistration();
+            return false;
+          }
+          return true;
+        }
+        if (cachedCloseRaw === "NONE") return true;
+      }
     } catch (err) {}
   }
 
-  const override = PropertiesService.getScriptProperties().getProperty("REGISTRATION_OPEN");
-  const open = override === "false" ? false : (override === "true" ? true : REGISTRATION_OPEN);
+  const props = PropertiesService.getScriptProperties();
+  const override = props.getProperty("REGISTRATION_OPEN");
+  let open = override === "false" ? false : (override === "true" ? true : REGISTRATION_OPEN);
+  let autoCloseAt = open ? getStoredAutoCloseAt(props) : null;
+
+  if (open && autoCloseAt !== null && now >= autoCloseAt) {
+    closeRegistration();
+    return false;
+  }
+
   if (cache) {
     try {
       cache.put(REG_OPEN_CACHE_KEY, open ? "true" : "false", REG_OPEN_CACHE_TTL_SECONDS);
+      cache.put(AUTO_CLOSE_CACHE_KEY, autoCloseAt ? String(autoCloseAt) : "NONE", REG_OPEN_CACHE_TTL_SECONDS);
     } catch (err) {}
   }
   return open;
@@ -185,32 +263,51 @@ function isRegistrationOpen() {
 
 // Run this function from the Apps Script toolbar to close registrations immediately (no redeploy needed).
 function closeRegistration() {
-  PropertiesService.getScriptProperties().setProperty("REGISTRATION_OPEN", "false");
+  const props = PropertiesService.getScriptProperties();
+  props.setProperty("REGISTRATION_OPEN", "false");
+  props.deleteProperty(AUTO_CLOSE_AT_PROP);
   const cache = getScriptCacheSafe();
   if (cache) {
-    try { cache.put(REG_OPEN_CACHE_KEY, "false", REG_OPEN_CACHE_TTL_SECONDS); } catch (err) {}
+    try {
+      cache.put(REG_OPEN_CACHE_KEY, "false", REG_OPEN_CACHE_TTL_SECONDS);
+      cache.put(AUTO_CLOSE_CACHE_KEY, "NONE", REG_OPEN_CACHE_TTL_SECONDS);
+    } catch (err) {}
   }
 }
 
-// Run this function from the Apps Script toolbar to re-open registrations immediately (no redeploy needed).
-function openRegistration() {
-  PropertiesService.getScriptProperties().setProperty("REGISTRATION_OPEN", "true");
+// Run this function from the Apps Script toolbar to open registrations immediately (no redeploy needed).
+// Automatically closes at AUTO_CLOSE_TIME (6:00 PM IST): same day if opened before 18:00 IST,
+// or next day if opened at/after 18:00 IST.
+function openRegistration(nowMs) {
+  const now = typeof nowMs === "number" ? nowMs : Date.now();
+  const autoCloseAt = computeNextAutoCloseAt(now, AUTO_CLOSE_TIME);
+  const props = PropertiesService.getScriptProperties();
+  props.setProperty("REGISTRATION_OPEN", "true");
+  props.setProperty(AUTO_CLOSE_AT_PROP, String(autoCloseAt));
   const cache = getScriptCacheSafe();
   if (cache) {
-    try { cache.put(REG_OPEN_CACHE_KEY, "true", REG_OPEN_CACHE_TTL_SECONDS); } catch (err) {}
+    try {
+      cache.put(REG_OPEN_CACHE_KEY, "true", REG_OPEN_CACHE_TTL_SECONDS);
+      cache.put(AUTO_CLOSE_CACHE_KEY, String(autoCloseAt), REG_OPEN_CACHE_TTL_SECONDS);
+    } catch (err) {}
   }
+  return autoCloseAt;
 }
 
 function doGet(e) {
+  const open = isRegistrationOpen();
+  const autoCloseAt = open ? getAutoCloseAtMs() : null;
   if (e && e.parameter && e.parameter.action === "status") {
     return jsonResponse({
       status: "ok",
-      registrationOpen: isRegistrationOpen(),
+      registrationOpen: open,
+      autoCloseAt: autoCloseAt,
+      autoCloseTime: AUTO_CLOSE_TIME,
       message: REGISTRATION_CLOSED_MESSAGE
     });
   }
   return ContentService
-    .createTextOutput("Registration API is active. Status: " + (isRegistrationOpen() ? "OPEN" : "CLOSED"))
+    .createTextOutput("Registration API is active. Status: " + (open ? "OPEN" : "CLOSED"))
     .setMimeType(ContentService.MimeType.TEXT);
 }
 
@@ -305,6 +402,7 @@ function sanitizeForSheet(val) {
   return /^[=+\-@\t\r]/.test(str) ? "'" + str : str;
 }
 
+// Extracts request fields safely from both JSON and form-urlencoded POST payloads
 function parsePayload(e) {
   const params = {};
   if (e && e.parameter) {
@@ -381,6 +479,11 @@ function computeNextRegNumber(sheet, lastRow, props) {
   return lastNum + 1;
 }
 
+// =====================================================================
+// Main submission endpoint (doPost) - lock-safe for 1,000+ entries/hour bursts:
+// Validate outside lock -> idempotency cache check -> 30s script lock ->
+// write row + flush() -> save LAST_REG_NO -> release lock.
+// =====================================================================
 function doPost(e) {
   if (!isRegistrationOpen()) {
     return jsonResponse({ status: "closed", message: REGISTRATION_CLOSED_MESSAGE });

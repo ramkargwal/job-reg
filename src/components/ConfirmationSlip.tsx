@@ -9,6 +9,10 @@ interface ConfirmationSlipProps {
   onNewForm: () => void;
 }
 
+// =====================================================================
+// सफल रजिस्ट्रेशन स्लिप कार्ड:
+// Registration ID दिखाता है और बिना सर्वर से दोबारा डेटा लिए PNG स्लिप डाउनलोड कराता है।
+// =====================================================================
 export function ConfirmationSlip({ result, onNewForm }: ConfirmationSlipProps) {
   const [downloading, setDownloading] = useState(false);
   const [downloadNotice, setDownloadNotice] = useState<{

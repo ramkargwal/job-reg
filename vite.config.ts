@@ -1,9 +1,43 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import {execSync} from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 import {EVENT_CONFIG, formatEventDocumentTitle} from './event/eventConfig';
+import {
+  findLastOpenedCommitTimestampSec,
+  resolveAutoCloseAtMs,
+} from './src/utils/autoClose';
+
+// =====================================================================
+// बिल्ड-टाइम ऑटो-क्लोज़ टाइमस्टैम्प निकालना:
+// git log से वह आखिरी कमिट ढूँढता है जब REGISTRATION_OPEN = true किया गया था।
+// इससे फ़ॉर्म खुलने के समय के हिसाब से सही AUTO_CLOSE_DATE_TIME (या अगला 6:00 PM IST)
+// सीधे बिल्ड में बेक हो जाता है — ब्राउज़र को Apps Script कॉल नहीं करनी पड़ती।
+// =====================================================================
+function resolveBuildAutoCloseAtMs(): number | null {
+  if (!EVENT_CONFIG.registrationOpen) return null;
+  let openedAtMs = Date.now();
+  try {
+    const patch = execSync(
+      'git log --format=__COMMIT_TS__:%ct -p -n 30 -- event/eventConfig.ts',
+      {encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore']},
+    );
+    const tsSec = findLastOpenedCommitTimestampSec(patch);
+    if (tsSec !== null) {
+      openedAtMs = tsSec * 1000;
+    }
+  } catch {
+    // Fallback to build time when git metadata is unavailable.
+  }
+  return resolveAutoCloseAtMs({
+    isOpen: true,
+    autoCloseDateTime: EVENT_CONFIG.autoCloseDateTime,
+    autoCloseTime: EVENT_CONFIG.autoCloseTime,
+    openedAtMs,
+  });
+}
 
 function escapeHtmlAttr(value: string): string {
   return String(value || '')
@@ -17,12 +51,17 @@ export default defineConfig(() => {
   const docTitle = formatEventDocumentTitle(EVENT_CONFIG);
   const metaDesc = `${docTitle} (${EVENT_CONFIG.eventDate}) online registration form.`;
   const ogDesc = `${EVENT_CONFIG.eventDate} ${EVENT_CONFIG.eventName} online registration.`;
+  const buildAutoCloseAtMs = resolveBuildAutoCloseAtMs();
 
   return {
     base: './',
+    define: {
+      __EVENT_AUTO_CLOSE_AT__: JSON.stringify(buildAutoCloseAtMs),
+    },
     plugins: [
       react(),
       tailwindcss(),
+      // बिल्ड के समय index.html के title और WhatsApp/Facebook लिंक-प्रीव्यू टैग्स को eventConfig.ts से अपडेट करता है
       {
         name: 'sync-event-html-meta',
         transformIndexHtml(html: string): string {

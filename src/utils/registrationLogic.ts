@@ -5,6 +5,10 @@ export interface OptionItem {
 
 export type QualificationKey = '10th' | '12th' | 'ITI' | 'Diploma' | 'Graduation';
 
+// =====================================================================
+// 1. Google Sheet हेडिंग्स और सभी ड्रॉपडाउन विकल्प
+// यह 20-कॉलम सूची (A से T तक) event/Code.gs से ठीक मेल खानी चाहिए।
+// =====================================================================
 export const SHEET_HEADERS = [
   'Serial_No',
   'Registration_ID',
@@ -289,6 +293,9 @@ const ALLOWED_STREAM_SETS: Record<QualificationKey, Set<string>> = {
   Graduation: new Set(QUALIFICATION_OPTIONS.Graduation.map((o) => o.value)),
 };
 
+// =====================================================================
+// 2. इनपुट सफ़ाई, फ़ॉर्मेटिंग और नियम जांच (Validators)
+// =====================================================================
 export function toTitleCase(raw: string): string {
   return String(raw || '')
     .toLowerCase()
@@ -378,6 +385,7 @@ export function isValidEmail(email: string): boolean {
   return !trimmed.includes('..') && /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(trimmed);
 }
 
+// Google Sheet formula injection रोकता है (यदि कोई टेक्स्ट =, +, -, @ से शुरू हो)
 export function sanitizeForSheet(val: unknown): string {
   const str = String(val ?? '');
   if (!str) return '';
@@ -450,6 +458,9 @@ export interface FieldFeedback {
   message: string;
 }
 
+// =====================================================================
+// 3. लाइव फ़ील्ड फ़ीडबैक (टाइप करते समय तुरंत सही/ग़लत संदेश)
+// =====================================================================
 export function getLiveFieldFeedback(
   field: LiveValidatedFieldKey,
   value: string,
@@ -526,6 +537,9 @@ export function getLiveFieldFeedback(
   return null;
 }
 
+// =====================================================================
+// 4. सबमिट से पहले पूरे फ़ॉर्म की संपूर्ण जाँच
+// =====================================================================
 export function validateFormData(
   data: RegistrationFormData,
   options: { todayISO?: string } = {},
@@ -683,8 +697,10 @@ export interface SubmissionResult {
   };
 }
 
+// =====================================================================
+// 5. Apps Script API, टाइमआउट, Retry और requestId (Idempotency) हेल्पर्स
+// =====================================================================
 export const REQUEST_TIMEOUT_MS = 35000;
-export const STATUS_CHECK_TIMEOUT_MS = 8000;
 export const MAX_SUBMIT_RETRIES = 3;
 
 export interface AppsScriptApiResponse {
